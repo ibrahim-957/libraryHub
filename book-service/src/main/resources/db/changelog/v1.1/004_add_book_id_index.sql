@@ -1,0 +1,1 @@
+CREATE INDEX idx_borrows_book_id ON borrows (book_id);

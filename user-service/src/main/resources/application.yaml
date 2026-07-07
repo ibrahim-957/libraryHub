@@ -48,6 +48,7 @@ rabbitmq:
   queue: user.borrow.queue
   routing-key-borrowed: borrow.created
   routing-key-returned: borrow.returned
+  routing-key-deactivated: user.deactivated
 
 logging:
   level:

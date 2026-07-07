@@ -12,17 +12,9 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
 @Repository
 public interface BorrowRepository extends JpaRepository<Borrow, Long> {
-
-    @Query("SELECT b FROM Borrow b " +
-            "JOIN FETCH b.book " +
-            "WHERE b.status = BORROWED " +
-            "AND b.dueDate < :today")
-    List<Borrow> findOverdueBorrows(@Param("today") LocalDate today);
-
     @Modifying
     @Query("UPDATE Borrow b " +
             "SET b.status = OVERDUE " +
@@ -30,7 +22,7 @@ public interface BorrowRepository extends JpaRepository<Borrow, Long> {
             "AND b.dueDate < :today")
     int markOverDueBorrows(@Param("today") LocalDate today);
 
-    boolean existsByBookIdAndUserIdAndStatusIn(Long BookId, Long userId, List<BorrowStatus> statuses);
+    boolean existsByBookIdAndUserIdAndStatusIn(Long bookId, Long userId, List<BorrowStatus> statuses);
 
     @Query("SELECT b FROM Borrow b " +
             "JOIN FETCH b.book " +
@@ -41,10 +33,4 @@ public interface BorrowRepository extends JpaRepository<Borrow, Long> {
             "JOIN FETCH b.book " +
             "WHERE b.status = OVERDUE")
     Page<Borrow> findAllOverdue(Pageable pageable);
-
-    @Query("SELECT b FROM Borrow b " +
-            "WHERE b.book.id = :bookId " +
-            "AND b.userId = :userId " +
-            "AND b.status = BORROWED")
-    Optional<Borrow> findActiveBorrow(@Param("bookId") Long bookId, @Param("userId") Long userId);
 }

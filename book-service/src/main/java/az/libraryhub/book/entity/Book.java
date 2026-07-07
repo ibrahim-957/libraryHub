@@ -18,7 +18,6 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.annotations.UpdateTimestamp;
-import org.hibernate.annotations.Where;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -71,7 +70,8 @@ public class Book {
     private LocalDateTime updatedAt;
 
     @Column(nullable = false, name = "is_active")
-    private Boolean active = true;
+    @Builder.Default
+    private boolean active = true;
 
     @OneToMany(mappedBy = "book", fetch = FetchType.LAZY)
     @Builder.Default

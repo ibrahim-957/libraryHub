@@ -6,9 +6,11 @@ import az.libraryhub.user.model.request.RegisterRequest;
 import az.libraryhub.user.model.request.UpdateProfileRequest;
 import az.libraryhub.user.model.response.BorrowHistoryResponse;
 import az.libraryhub.user.model.response.UserResponse;
+import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
+import org.mapstruct.NullValuePropertyMappingStrategy;
 
 @Mapper(componentModel = "spring")
 public interface UserMapper {
@@ -24,6 +26,7 @@ public interface UserMapper {
 
     BorrowHistoryResponse toBorrowHistoryResponse(BorrowHistory borrowHistory);
 
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "username", ignore = true)
     @Mapping(target = "password", ignore = true)

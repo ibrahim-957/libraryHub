@@ -52,7 +52,8 @@ public class CategoryServiceImpl implements CategoryService {
     public CategoryResponse update(Long id, UpdateCategoryRequest request) {
         Category category = findOrThrow(id);
 
-        boolean nameChanged = !category.getName().equalsIgnoreCase(request.getName());
+        boolean nameChanged = request.getName() != null
+                && !category.getName().equalsIgnoreCase(request.getName());
 
         if (nameChanged && categoryRepository.existsByName(request.getName())) {
             throw new DuplicateException("Category with name " + request.getName() + " already exists");

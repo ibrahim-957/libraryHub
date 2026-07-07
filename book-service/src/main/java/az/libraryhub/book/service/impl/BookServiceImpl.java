@@ -89,7 +89,7 @@ public class BookServiceImpl implements BookService {
 
         if (request.getTotalCopies() != null) {
             int diff = request.getTotalCopies() - book.getTotalCopies();
-            book.setAvailableCopies(Math.max(0, book.getAvailableCopies()) + diff);
+            book.setAvailableCopies(Math.max(0, book.getAvailableCopies() + diff));
         }
 
         bookMapper.updateBookFromRequest(request, book);

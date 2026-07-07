@@ -3,11 +3,11 @@ package az.libraryhub.user.controller;
 import az.libraryhub.user.model.request.UpdateProfileRequest;
 import az.libraryhub.user.model.response.ApiResponse;
 import az.libraryhub.user.model.response.BorrowHistoryResponse;
+import az.libraryhub.user.model.response.PageResponse;
 import az.libraryhub.user.model.response.UserResponse;
 import az.libraryhub.user.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
@@ -43,11 +43,11 @@ public class UserController {
     }
 
     @GetMapping("/me/borrows")
-    public ResponseEntity<ApiResponse<Page<BorrowHistoryResponse>>> getMyBorrows(
+    public ResponseEntity<ApiResponse<PageResponse<BorrowHistoryResponse>>> getMyBorrows(
             @AuthenticationPrincipal UserDetails userDetails,
             @PageableDefault(sort = "borrowedAt") Pageable pageable){
         return ResponseEntity.ok(ApiResponse.success(
-                userService.getMyBorrows(userDetails.getUsername(), pageable)));
+                PageResponse.of(userService.getMyBorrows(userDetails.getUsername(), pageable))));
     }
 
     @GetMapping("/{id}")
@@ -56,9 +56,10 @@ public class UserController {
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<Page<UserResponse>>> getAllUsers(
-            @PageableDefault(size = 20, sort = "createdAt")  Pageable pageable){
-        return ResponseEntity.ok(ApiResponse.success(userService.getAllUsers(pageable)));
+    public ResponseEntity<ApiResponse<PageResponse<UserResponse>>> getAllUsers(
+            @PageableDefault(size = 20, sort = "createdAt") Pageable pageable){
+        return ResponseEntity.ok(ApiResponse.success(
+                PageResponse.of(userService.getAllUsers(pageable))));
     }
 
     @DeleteMapping("/{id}")

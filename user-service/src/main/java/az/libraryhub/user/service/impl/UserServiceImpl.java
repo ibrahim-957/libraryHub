@@ -4,6 +4,8 @@ import az.libraryhub.user.entity.User;
 import az.libraryhub.user.exception.DuplicateEmailException;
 import az.libraryhub.user.exception.NotFoundException;
 import az.libraryhub.user.mapper.UserMapper;
+import az.libraryhub.user.messaging.UserEventProducer;
+import az.libraryhub.user.messaging.dto.UserDeactivatedEvent;
 import az.libraryhub.user.model.request.UpdateProfileRequest;
 import az.libraryhub.user.model.response.BorrowHistoryResponse;
 import az.libraryhub.user.model.response.UserResponse;
@@ -12,12 +14,12 @@ import az.libraryhub.user.repository.UserRepository;
 import az.libraryhub.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -26,16 +28,15 @@ public class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
     private final BorrowHistoryRepository borrowHistoryRepository;
     private final UserMapper userMapper;
+    private final UserEventProducer userEventProducer;
 
     @Override
-    @Cacheable(value = "users", key = "#username")
     public UserResponse getMyProfile(String username) {
         return userMapper.toResponse(findByUsernameOrThrow(username));
     }
 
     @Override
     @Transactional
-    @CacheEvict(value = "users", key = "#username")
     public UserResponse updateMyProfile(String username, UpdateProfileRequest request) {
         User user = findByUsernameOrThrow(username);
 
@@ -44,9 +45,7 @@ public class UserServiceImpl implements UserService {
                 throw new DuplicateEmailException(request.getEmail());
             }
         }
-        if (request.getFullName() != null){
-            user.setFullName(request.getFullName());
-        }
+
         userMapper.updateUserFromRequest(request, user);
         return userMapper.toResponse(userRepository.save(user));
     }
@@ -59,7 +58,6 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    @Cacheable(value = "users", key = "#id")
     public UserResponse getUserById(Long id) {
         return userMapper.toResponse(findByIdOrThrow(id));
     }
@@ -72,11 +70,17 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "users", key = "#id")
     public void deactivateUser(Long id) {
         User user = findByIdOrThrow(id);
         user.setActive(false);
         userRepository.save(user);
+
+        userEventProducer.publishUserDeactivated(
+                UserDeactivatedEvent.builder()
+                        .userId(user.getId())
+                        .deactivatedAt(LocalDateTime.now())
+                        .build()
+        );
     }
 
     private User findByUsernameOrThrow(String username) {

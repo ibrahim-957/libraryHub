@@ -120,6 +120,7 @@ public class BorrowServiceImpl implements BorrowService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public BorrowResponse getById(Long id) {
         return borrowMapper.toResponse(
                 borrowRepository.findById(id)
