@@ -18,7 +18,8 @@ public class LoggingAspect {
     @Pointcut("execution(* az.libraryhub.user.service..*(..)) " +
             "&& !execution(* az.libraryhub.user.service.AuthService.login(..)) " +
             "&& !execution(* az.libraryhub.user.service.AuthService.register(..))")
-    public void serviceLater(){}
+    public void serviceLater() {
+    }
 
     @Before("serviceLater()")
     public void logBefore(JoinPoint joinPoint) {

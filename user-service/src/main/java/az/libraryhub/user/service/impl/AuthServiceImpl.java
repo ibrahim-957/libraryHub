@@ -72,7 +72,7 @@ public class AuthServiceImpl implements AuthService {
         return AuthResponse.builder()
                 .accessToken(token)
                 .tokenType("Bearer")
-                .expiresIn(jwtTokenProvider.getExpirationMillis()/1000)
+                .expiresIn(jwtTokenProvider.getExpirationMillis() / 1000)
                 .build();
     }
 }

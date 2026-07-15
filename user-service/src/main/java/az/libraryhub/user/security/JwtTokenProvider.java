@@ -17,11 +17,11 @@ import java.util.Date;
 @Slf4j
 public class JwtTokenProvider {
     private static final String CLAIM_USER_ID = "userId";
-    private static final String CLAIM_ROLE  = "role";
+    private static final String CLAIM_ROLE = "role";
 
     private final JwtProperties jwtProperties;
 
-    public String generateToken(CustomUserDetails userDetails){
+    public String generateToken(CustomUserDetails userDetails) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + jwtProperties.getExpiration());
 
@@ -48,7 +48,7 @@ public class JwtTokenProvider {
     }
 
     public String getRole(String token) {
-        return parseClaims(token).get(CLAIM_ROLE,  String.class);
+        return parseClaims(token).get(CLAIM_ROLE, String.class);
     }
 
     public boolean validateToken(String token) {
@@ -69,7 +69,7 @@ public class JwtTokenProvider {
                 .getPayload();
     }
 
-    private SecretKey signingKey(){
+    private SecretKey signingKey() {
         return Keys.hmacShaKeyFor(jwtProperties.getSecret().getBytes(StandardCharsets.UTF_8));
     }
 }

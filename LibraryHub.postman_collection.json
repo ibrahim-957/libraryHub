@@ -1,0 +1,360 @@
+{
+  "info": {
+    "_postman_id": "b3f1a2c0-1111-4a2b-9c3d-libraryhub0001",
+    "name": "LibraryHub API",
+    "description": "user-service (8081) + book-service (8082). Login sonrası accessToken avtomatik collection variable-a yazılır.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "userBaseUrl", "value": "http://localhost:8081/api" },
+    { "key": "bookBaseUrl", "value": "http://localhost:8082/api" },
+    { "key": "accessToken", "value": "" },
+    { "key": "userId", "value": "" },
+    { "key": "categoryId", "value": "" },
+    { "key": "bookId", "value": "" },
+    { "key": "borrowId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"johndoe\",\n  \"email\": \"john@example.com\",\n  \"password\": \"Secret123!\",\n  \"fullName\": \"John Doe\"\n}"
+            },
+            "url": { "raw": "{{userBaseUrl}}/auth/register", "host": ["{{userBaseUrl}}"], "path": ["auth", "register"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 201', function () { pm.response.to.have.status(201); });",
+                "var json = pm.response.json();",
+                "if (json.data && json.data.id) { pm.collectionVariables.set('userId', json.data.id); }"
+              ],
+              "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Login",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"johndoe\",\n  \"password\": \"Secret123!\"\n}"
+            },
+            "url": { "raw": "{{userBaseUrl}}/auth/login", "host": ["{{userBaseUrl}}"], "path": ["auth", "login"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                "var json = pm.response.json();",
+                "if (json.data && json.data.accessToken) { pm.collectionVariables.set('accessToken', json.data.accessToken); }"
+              ],
+              "type": "text/javascript"
+            }
+          }]
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Get My Profile",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{userBaseUrl}}/users/me", "host": ["{{userBaseUrl}}"], "path": ["users", "me"] }
+          }
+        },
+        {
+          "name": "Update My Profile",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"John Updated\",\n  \"email\": \"john.updated@example.com\"\n}"
+            },
+            "url": { "raw": "{{userBaseUrl}}/users/me", "host": ["{{userBaseUrl}}"], "path": ["users", "me"] }
+          }
+        },
+        {
+          "name": "Get My Borrows",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{userBaseUrl}}/users/me/borrows?page=0&size=10",
+              "host": ["{{userBaseUrl}}"], "path": ["users", "me", "borrows"],
+              "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "10" }]
+            }
+          }
+        },
+        {
+          "name": "Get User By Id (ADMIN)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{userBaseUrl}}/users/{{userId}}", "host": ["{{userBaseUrl}}"], "path": ["users", "{{userId}}"] }
+          }
+        },
+        {
+          "name": "Get All Users (ADMIN)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{userBaseUrl}}/users?page=0&size=20",
+              "host": ["{{userBaseUrl}}"], "path": ["users"],
+              "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "20" }]
+            }
+          }
+        },
+        {
+          "name": "Deactivate User (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{userBaseUrl}}/users/{{userId}}", "host": ["{{userBaseUrl}}"], "path": ["users", "{{userId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Categories",
+      "item": [
+        {
+          "name": "Create Category (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Fiction\",\n  \"description\": \"Fiction books\"\n}"
+            },
+            "url": { "raw": "{{bookBaseUrl}}/categories", "host": ["{{bookBaseUrl}}"], "path": ["categories"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "var json = pm.response.json();",
+                "if (json.data && json.data.id) { pm.collectionVariables.set('categoryId', json.data.id); }"
+              ],
+              "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Get Category By Id",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": { "raw": "{{bookBaseUrl}}/categories/{{categoryId}}", "host": ["{{bookBaseUrl}}"], "path": ["categories", "{{categoryId}}"] }
+          }
+        },
+        {
+          "name": "Get All Categories",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": { "raw": "{{bookBaseUrl}}/categories", "host": ["{{bookBaseUrl}}"], "path": ["categories"] }
+          }
+        },
+        {
+          "name": "Update Category (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Fiction Updated\",\n  \"description\": \"Updated description\"\n}"
+            },
+            "url": { "raw": "{{bookBaseUrl}}/categories/{{categoryId}}", "host": ["{{bookBaseUrl}}"], "path": ["categories", "{{categoryId}}"] }
+          }
+        },
+        {
+          "name": "Delete Category (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{bookBaseUrl}}/categories/{{categoryId}}", "host": ["{{bookBaseUrl}}"], "path": ["categories", "{{categoryId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Books",
+      "item": [
+        {
+          "name": "Create Book (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"1984\",\n  \"author\": \"George Orwell\",\n  \"isbn\": \"9780451524935\",\n  \"description\": \"Dystopian novel\",\n  \"categoryId\": {{categoryId}},\n  \"totalCopies\": 5,\n  \"publishedYear\": 1949\n}"
+            },
+            "url": { "raw": "{{bookBaseUrl}}/books", "host": ["{{bookBaseUrl}}"], "path": ["books"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "var json = pm.response.json();",
+                "if (json.data && json.data.id) { pm.collectionVariables.set('bookId', json.data.id); }"
+              ],
+              "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Get Book By Id",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": { "raw": "{{bookBaseUrl}}/books/{{bookId}}", "host": ["{{bookBaseUrl}}"], "path": ["books", "{{bookId}}"] }
+          }
+        },
+        {
+          "name": "Get All Books",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{bookBaseUrl}}/books?page=0&size=10&sortBy=createdAt&direction=desc",
+              "host": ["{{bookBaseUrl}}"], "path": ["books"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" },
+                { "key": "sortBy", "value": "createdAt" },
+                { "key": "direction", "value": "desc" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search Books",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{bookBaseUrl}}/books/search?keyword=Orwell&page=0&size=10",
+              "host": ["{{bookBaseUrl}}"], "path": ["books", "search"],
+              "query": [
+                { "key": "keyword", "value": "Orwell" },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Books By Category",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{bookBaseUrl}}/books/category/{{categoryId}}?page=0&size=10",
+              "host": ["{{bookBaseUrl}}"], "path": ["books", "category", "{{categoryId}}"],
+              "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "10" }]
+            }
+          }
+        },
+        {
+          "name": "Update Book (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"1984 - Updated\",\n  \"totalCopies\": 8\n}"
+            },
+            "url": { "raw": "{{bookBaseUrl}}/books/{{bookId}}", "host": ["{{bookBaseUrl}}"], "path": ["books", "{{bookId}}"] }
+          }
+        },
+        {
+          "name": "Delete Book (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{bookBaseUrl}}/books/{{bookId}}", "host": ["{{bookBaseUrl}}"], "path": ["books", "{{bookId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Borrows",
+      "item": [
+        {
+          "name": "Borrow Book",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": {{bookId}}\n}"
+            },
+            "url": { "raw": "{{bookBaseUrl}}/borrows", "host": ["{{bookBaseUrl}}"], "path": ["borrows"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "var json = pm.response.json();",
+                "if (json.data && json.data.id) { pm.collectionVariables.set('borrowId', json.data.id); }"
+              ],
+              "type": "text/javascript"
+            }
+          }]
+        },
+        {
+          "name": "Return Book",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{bookBaseUrl}}/borrows/{{borrowId}}/return", "host": ["{{bookBaseUrl}}"], "path": ["borrows", "{{borrowId}}", "return"] }
+          }
+        },
+        {
+          "name": "Get My Borrows",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{bookBaseUrl}}/borrows/my?page=0&size=10",
+              "host": ["{{bookBaseUrl}}"], "path": ["borrows", "my"],
+              "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "10" }]
+            }
+          }
+        },
+        {
+          "name": "Get All Overdue (ADMIN)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{bookBaseUrl}}/borrows/overdue?page=0&size=10",
+              "host": ["{{bookBaseUrl}}"], "path": ["borrows", "overdue"],
+              "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "10" }]
+            }
+          }
+        },
+        {
+          "name": "Get Borrow By Id (ADMIN)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{bookBaseUrl}}/borrows/{{borrowId}}", "host": ["{{bookBaseUrl}}"], "path": ["borrows", "{{borrowId}}"] }
+          }
+        }
+      ]
+    }
+  ]
+}

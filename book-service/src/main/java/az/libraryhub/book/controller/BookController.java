@@ -33,14 +33,14 @@ public class BookController {
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<BookResponse>> create(
-            @Valid @RequestBody CreateBookRequest request){
+            @Valid @RequestBody CreateBookRequest request) {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(ApiResponse.success(bookService.create(request)));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<BookResponse>> getById(@PathVariable Long id){
+    public ResponseEntity<ApiResponse<BookResponse>> getById(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(bookService.getById(id)));
     }
 
@@ -49,7 +49,7 @@ public class BookController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
-            @RequestParam(defaultValue = "desc") String direction){
+            @RequestParam(defaultValue = "desc") String direction) {
         Pageable pageable = buildPageable(page, size, sortBy, direction);
 
         return ResponseEntity.ok(ApiResponse.success(bookService.getAll(pageable)));
@@ -59,7 +59,7 @@ public class BookController {
     public ResponseEntity<ApiResponse<PageResponse<BookResponse>>> search(
             @RequestParam String keyword,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size){
+            @RequestParam(defaultValue = "10") int size) {
         Pageable pageable = PageRequest.of(page, size);
         return ResponseEntity.ok(ApiResponse.success(bookService.search(keyword, pageable)));
     }
@@ -68,7 +68,7 @@ public class BookController {
     public ResponseEntity<ApiResponse<PageResponse<BookResponse>>> getAllByCategory(
             @PathVariable Long categoryId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size){
+            @RequestParam(defaultValue = "10") int size) {
         Pageable pageable = PageRequest.of(page, size);
         return ResponseEntity.ok(ApiResponse.success(bookService.getByCategory(categoryId, pageable)));
     }
@@ -77,13 +77,13 @@ public class BookController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<BookResponse>> update(
             @PathVariable Long id,
-            @Valid @RequestBody UpdateBookRequest request){
+            @Valid @RequestBody UpdateBookRequest request) {
         return ResponseEntity.ok(ApiResponse.success(bookService.update(id, request)));
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<BookResponse>> delete(@PathVariable Long id){
+    public ResponseEntity<ApiResponse<BookResponse>> delete(@PathVariable Long id) {
         bookService.delete(id);
         return ResponseEntity.ok(ApiResponse.success(null));
     }

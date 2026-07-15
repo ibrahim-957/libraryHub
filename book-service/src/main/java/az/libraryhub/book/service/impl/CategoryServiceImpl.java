@@ -67,7 +67,7 @@ public class CategoryServiceImpl implements CategoryService {
     @Transactional
     public void delete(Long id) {
         Category category = findOrThrow(id);
-        if (bookRepository.existsByCategoryId(id)){
+        if (bookRepository.existsByCategoryId(id)) {
             throw new DuplicateException("Cannot delete category with id " + id + ": book are still assigned to it");
         }
         categoryRepository.delete(category);

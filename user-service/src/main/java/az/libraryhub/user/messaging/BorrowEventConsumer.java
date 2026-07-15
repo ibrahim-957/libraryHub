@@ -31,7 +31,7 @@ public class BorrowEventConsumer {
             return;
         }
 
-        if (event.getEventType() == null){
+        if (event.getEventType() == null) {
             log.warn("Discarding borrow event with null eventType for userId={}", event.getUserId());
             return;
         }
@@ -43,7 +43,7 @@ public class BorrowEventConsumer {
         }
     }
 
-    private void handleBorrowed(BorrowEvent event){
+    private void handleBorrowed(BorrowEvent event) {
         boolean alreadyRecorded = borrowHistoryRepository
                 .findActiveBorrow(event.getUserId(), event.getBookId(), BorrowStatus.BORROWED)
                 .isPresent();
@@ -65,7 +65,7 @@ public class BorrowEventConsumer {
         log.info("Saved borrow history for userId={}, bookId={}", event.getUserId(), event.getBookId());
     }
 
-    private void handleReturned(BorrowEvent event){
+    private void handleReturned(BorrowEvent event) {
         borrowHistoryRepository
                 .findActiveBorrow(event.getUserId(), event.getBookId(), BorrowStatus.BORROWED)
                 .ifPresent(history -> {

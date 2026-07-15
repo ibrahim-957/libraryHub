@@ -36,12 +36,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         if (StringUtils.hasText(token) && jwtTokenProvider.validateToken(token)) {
             Long userId = jwtTokenProvider.getUserId(token);
 
-            if(isDenied(userId)){
+            if (isDenied(userId)) {
                 writeForbidden(response, "Account is deactivated");
                 return;
             }
 
-            String role  = jwtTokenProvider.getRole(token);
+            String role = jwtTokenProvider.getRole(token);
 
             UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(
@@ -56,10 +56,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    private boolean isDenied(Long userId){
-        try{
+    private boolean isDenied(Long userId) {
+        try {
             return stringRedisTemplate.hasKey("denylist:user:" + userId);
-        }catch (Exception ex){
+        } catch (Exception ex) {
             log.warn("Redis unavailable during denylist check, failing open: {}", ex.getMessage());
             return false;
         }

@@ -17,7 +17,8 @@ import java.util.Arrays;
 public class LoggingAspect {
 
     @Pointcut("execution(public * az.libraryhub.book.service..*(..))")
-    public void serviceLayer() {}
+    public void serviceLayer() {
+    }
 
     @Before("serviceLayer()")
     public void logBefore(JoinPoint joinPoint) {

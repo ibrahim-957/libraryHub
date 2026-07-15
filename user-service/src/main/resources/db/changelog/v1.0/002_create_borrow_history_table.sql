@@ -1,12 +1,13 @@
+--changeset ibrahim:1
 CREATE TABLE borrow_history
 (
     id          BIGSERIAL PRIMARY KEY,
-    user_id     BIGINT    NOT NULL,
-    book_id     BIGINT    NOT NULL,
-    book_title  VARCHAR(255)   NOT NULL,
-    borrowed_at TIMESTAMP NOT NULL,
+    user_id     BIGINT       NOT NULL,
+    book_id     BIGINT       NOT NULL,
+    book_title  VARCHAR(255) NOT NULL,
+    borrowed_at TIMESTAMP    NOT NULL,
     returned_at TIMESTAMP,
-    status      VARCHAR(20)   NOT NULL
+    status      VARCHAR(20)  NOT NULL
 );
 
 ALTER TABLE borrow_history

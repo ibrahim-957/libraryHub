@@ -16,7 +16,7 @@ import java.nio.charset.StandardCharsets;
 @RequiredArgsConstructor
 public class JwtTokenProvider {
     private static final String CLAIM_USER_ID = "userId";
-    private static final String CLAIM_ROLE  = "role";
+    private static final String CLAIM_ROLE = "role";
 
     private final JwtProperties jwtProperties;
 

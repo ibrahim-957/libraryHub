@@ -3,6 +3,7 @@
   <component name="ProjectModuleManager">
     <modules>
       <module fileurl="file://$PROJECT_DIR$/.idea/modules/book-service.main.iml" filepath="$PROJECT_DIR$/.idea/modules/book-service.main.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/book-service.test.iml" filepath="$PROJECT_DIR$/.idea/modules/book-service.test.iml" />
       <module fileurl="file://$PROJECT_DIR$/.idea/libraryHub.iml" filepath="$PROJECT_DIR$/.idea/libraryHub.iml" />
       <module fileurl="file://$PROJECT_DIR$/.idea/modules/user-service.main.iml" filepath="$PROJECT_DIR$/.idea/modules/user-service.main.iml" />
     </modules>

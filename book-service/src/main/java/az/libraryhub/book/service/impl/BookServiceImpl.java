@@ -82,7 +82,7 @@ public class BookServiceImpl implements BookService {
         Book book = findOrThrow(id);
 
         if (request.getCategoryId() != null &&
-        !request.getCategoryId().equals(book.getCategory().getId())) {
+                !request.getCategoryId().equals(book.getCategory().getId())) {
             Category category = findCategoryOrThrow(request.getCategoryId());
             book.setCategory(category);
         }

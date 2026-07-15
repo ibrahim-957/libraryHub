@@ -1,3 +1,4 @@
+--changeset ibrahim:1
 CREATE TABLE categories
 (
     id          BIGSERIAL    NOT NULL,

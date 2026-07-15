@@ -37,7 +37,7 @@ public class UserController {
     @PutMapping("/me")
     public ResponseEntity<ApiResponse<UserResponse>> updateProfile(
             @AuthenticationPrincipal UserDetails userDetails,
-            @Valid @RequestBody UpdateProfileRequest request){
+            @Valid @RequestBody UpdateProfileRequest request) {
         return ResponseEntity.ok(ApiResponse.success(
                 userService.updateMyProfile(userDetails.getUsername(), request)));
     }
@@ -45,25 +45,25 @@ public class UserController {
     @GetMapping("/me/borrows")
     public ResponseEntity<ApiResponse<PageResponse<BorrowHistoryResponse>>> getMyBorrows(
             @AuthenticationPrincipal UserDetails userDetails,
-            @PageableDefault(sort = "borrowedAt") Pageable pageable){
+            @PageableDefault(sort = "borrowedAt") Pageable pageable) {
         return ResponseEntity.ok(ApiResponse.success(
                 PageResponse.of(userService.getMyBorrows(userDetails.getUsername(), pageable))));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<UserResponse>> getUserById(@PathVariable Long id){
+    public ResponseEntity<ApiResponse<UserResponse>> getUserById(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(userService.getUserById(id)));
     }
 
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<UserResponse>>> getAllUsers(
-            @PageableDefault(size = 20, sort = "createdAt") Pageable pageable){
+            @PageableDefault(size = 20, sort = "createdAt") Pageable pageable) {
         return ResponseEntity.ok(ApiResponse.success(
                 PageResponse.of(userService.getAllUsers(pageable))));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<ApiResponse<Void>> deactivateUser(@PathVariable Long id){
+    public ResponseEntity<ApiResponse<Void>> deactivateUser(@PathVariable Long id) {
         userService.deactivateUser(id);
         return ResponseEntity.ok(ApiResponse.success(null, "User has been deactivated"));
     }

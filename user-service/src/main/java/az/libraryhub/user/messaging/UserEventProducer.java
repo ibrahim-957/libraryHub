@@ -19,7 +19,7 @@ public class UserEventProducer {
     @Value("${rabbitmq.routing-key-deactivated}")
     private String routingKeyDeactivated;
 
-    public void publishUserDeactivated(UserDeactivatedEvent event){
+    public void publishUserDeactivated(UserDeactivatedEvent event) {
         log.info("Publishing User Deactivated event: userId={}", event.getUserId());
         rabbitTemplate.convertAndSend(exchange, routingKeyDeactivated, event);
     }

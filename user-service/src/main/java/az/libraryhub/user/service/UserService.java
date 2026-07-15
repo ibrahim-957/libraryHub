@@ -8,11 +8,14 @@ import org.springframework.data.domain.Pageable;
 
 public interface UserService {
     UserResponse getMyProfile(String username);
+
     UserResponse updateMyProfile(String username, UpdateProfileRequest request);
 
     Page<BorrowHistoryResponse> getMyBorrows(String username, Pageable pageable);
 
     UserResponse getUserById(Long id);
+
     Page<UserResponse> getAllUsers(Pageable pageable);
+
     void deactivateUser(Long id);
 }

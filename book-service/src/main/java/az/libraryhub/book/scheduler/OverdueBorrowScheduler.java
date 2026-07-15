@@ -17,7 +17,7 @@ public class OverdueBorrowScheduler {
 
     @Scheduled(cron = "0 0 0 * * ?")
     @Transactional
-    public void markOverdueBorrowed(){
+    public void markOverdueBorrowed() {
         LocalDate today = LocalDate.now();
         log.info("Running overdue-borrow check for date={}", today);
 

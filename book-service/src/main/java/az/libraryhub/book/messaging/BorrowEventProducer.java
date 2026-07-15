@@ -22,13 +22,13 @@ public class BorrowEventProducer {
     @Value("${rabbitmq.routing-key.borrow-returned}")
     private String borrowReturnedKey;
 
-    public void publishBorrowCreated(BorrowEvent event){
+    public void publishBorrowCreated(BorrowEvent event) {
         log.info("Publishing Borrow Created event: borrowId={}, userId={}, bookId={}",
                 event.getBorrowId(), event.getUserId(), event.getBookId());
         rabbitTemplate.convertAndSend(exchange, borrowCreatedKey, event);
     }
 
-    public void publishBorrowReturned(BorrowEvent event){
+    public void publishBorrowReturned(BorrowEvent event) {
         log.info("Publishing Borrow Returned event: borrowId={}, userId={}, bookId={}",
                 event.getBorrowId(), event.getUserId(), event.getBookId());
         rabbitTemplate.convertAndSend(exchange, borrowReturnedKey, event);

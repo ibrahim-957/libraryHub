@@ -34,19 +34,19 @@ public class RabbitConfig {
     private String routingKeyReturned;
 
     @Bean
-    public TopicExchange libraryEventsExchange(){
+    public TopicExchange libraryEventsExchange() {
         return new TopicExchange(exchangeName);
     }
 
     @Bean
-    public Queue userBorrowQueue(){
-        return QueueBuilder.durable()
-                .withArgument("x-dead-letter-exchange", queueName +  DLX_SUFFIX)
+    public Queue userBorrowQueue() {
+        return QueueBuilder.durable(queueName)
+                .withArgument("x-dead-letter-exchange", queueName + DLX_SUFFIX)
                 .build();
     }
 
     @Bean
-    public Binding borrowedBinding(Queue userBorrowQueue, TopicExchange libraryEventsExchange){
+    public Binding borrowedBinding(Queue userBorrowQueue, TopicExchange libraryEventsExchange) {
         return BindingBuilder
                 .bind(userBorrowQueue)
                 .to(libraryEventsExchange)
@@ -54,7 +54,7 @@ public class RabbitConfig {
     }
 
     @Bean
-    public Binding returnedBinding(Queue userBorrowQueue, TopicExchange libraryEventsExchange){
+    public Binding returnedBinding(Queue userBorrowQueue, TopicExchange libraryEventsExchange) {
         return BindingBuilder
                 .bind(userBorrowQueue)
                 .to(libraryEventsExchange)
@@ -62,17 +62,17 @@ public class RabbitConfig {
     }
 
     @Bean
-    public TopicExchange userBorrowDlx(){
-        return new TopicExchange(queueName +  DLQ_SUFFIX);
+    public TopicExchange userBorrowDlx() {
+        return new TopicExchange(queueName + DLX_SUFFIX);
     }
 
     @Bean
-    public Queue userBorrowDlq(){
+    public Queue userBorrowDlq() {
         return QueueBuilder.durable(queueName + DLQ_SUFFIX).build();
     }
 
     @Bean
-    public Binding deadLetterBinding(Queue userBorrowDlq, TopicExchange userBorrowDlx){
+    public Binding deadLetterBinding(Queue userBorrowDlq, TopicExchange userBorrowDlx) {
         return BindingBuilder
                 .bind(userBorrowDlq)
                 .to(userBorrowDlx)

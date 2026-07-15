@@ -46,14 +46,14 @@ public class BorrowServiceImpl implements BorrowService {
         Book book = bookRepository.findByIdForUpdate(bookId)
                 .orElseThrow(() -> new NotFoundException("Book not found with id: " + bookId));
 
-        if (book.getAvailableCopies() <= 0){
+        if (book.getAvailableCopies() <= 0) {
             throw new NoCopiesAvailableException("Dont have copies available for: " + book.getTitle());
         }
 
         boolean alreadyBorrowed = borrowRepository.existsByBookIdAndUserIdAndStatusIn(
                 bookId, userId, List.of(BorrowStatus.BORROWED, BorrowStatus.OVERDUE));
 
-        if (alreadyBorrowed){
+        if (alreadyBorrowed) {
             throw new AlreadyBorrowedException("Book already borrowed: " + book.getTitle());
         }
 

@@ -32,11 +32,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/books/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/categories/**").permitAll()
 
-                        .requestMatchers(HttpMethod.POST,   "/books/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PUT,    "/books/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/books/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/books/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/books/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.POST,   "/categories/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PUT,    "/categories/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/categories/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/categories/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/categories/**").hasRole("ADMIN")
 
                         .requestMatchers("/borrows/**").authenticated()

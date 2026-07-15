@@ -7,5 +7,6 @@ import az.libraryhub.user.model.response.UserResponse;
 
 public interface AuthService {
     UserResponse register(RegisterRequest request);
+
     AuthResponse login(LoginRequest request);
 }
