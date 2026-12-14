@@ -1,0 +1,135 @@
+{
+  "title": "LibraryHub • Service activity",
+  "description": "Request latency, failures and event delivery across both services.",
+  "panels": [
+    {
+      "type": "vis",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 7
+      },
+      "config": {
+        "type": "metric",
+        "data_source": {
+          "type": "esql",
+          "query": "FROM libraryhub-logs | WHERE operation == \"http.request\" | STATS total = COUNT(*)"
+        },
+        "metrics": [
+          {
+            "type": "primary",
+            "column": "total"
+          }
+        ],
+        "title": "Requests"
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 16,
+        "y": 0,
+        "w": 16,
+        "h": 7
+      },
+      "config": {
+        "type": "metric",
+        "data_source": {
+          "type": "esql",
+          "query": "FROM libraryhub-logs | WHERE status_code >= 400 | STATS total = COUNT(*)"
+        },
+        "metrics": [
+          {
+            "type": "primary",
+            "column": "total"
+          }
+        ],
+        "title": "HTTP errors"
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 32,
+        "y": 0,
+        "w": 16,
+        "h": 7
+      },
+      "config": {
+        "type": "metric",
+        "data_source": {
+          "type": "esql",
+          "query": "FROM libraryhub-logs | WHERE operation LIKE \"*.received\" | STATS total = COUNT(*)"
+        },
+        "metrics": [
+          {
+            "type": "primary",
+            "column": "total"
+          }
+        ],
+        "title": "Messages received"
+      }
+    },
+    {
+      "type": "discover_session",
+      "grid": {
+        "x": 0,
+        "y": 7,
+        "w": 48,
+        "h": 13
+      },
+      "config": {
+        "tabs": [
+          {
+            "data_source": {
+              "type": "esql",
+              "query": "FROM libraryhub-logs | WHERE operation == \"http.request\" | STATS requests = COUNT(*), p95_ms = PERCENTILE(duration_ms, 95) BY service.name, method, route | SORT requests DESC"
+            }
+          }
+        ],
+        "title": "HTTP latency by route (ms)"
+      }
+    },
+    {
+      "type": "discover_session",
+      "grid": {
+        "x": 0,
+        "y": 20,
+        "w": 48,
+        "h": 13
+      },
+      "config": {
+        "tabs": [
+          {
+            "data_source": {
+              "type": "esql",
+              "query": "FROM libraryhub-logs | WHERE status_code >= 400 | KEEP @timestamp, service.name, status_code, method, route, correlation_id | SORT @timestamp DESC | LIMIT 100"
+            }
+          }
+        ],
+        "title": "Client and server errors"
+      }
+    },
+    {
+      "type": "discover_session",
+      "grid": {
+        "x": 0,
+        "y": 33,
+        "w": 48,
+        "h": 13
+      },
+      "config": {
+        "tabs": [
+          {
+            "data_source": {
+              "type": "esql",
+              "query": "FROM libraryhub-logs | KEEP @timestamp, service.name, correlation_id, operation, route, status_code, duration_ms | SORT @timestamp DESC | LIMIT 200"
+            }
+          }
+        ],
+        "title": "Request and message timeline"
+      }
+    }
+  ]
+}

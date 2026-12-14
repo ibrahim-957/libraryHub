@@ -1,5 +1,6 @@
 package az.libraryhub.book.config;
 
+import az.libraryhub.book.logging.Correlation;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Queue;
@@ -52,6 +53,7 @@ public class RabbitConfig {
             MessageConverter jacksonMessageConverter) {
         RabbitTemplate template = new RabbitTemplate(connectionFactory);
         template.setMessageConverter(jacksonMessageConverter);
+        template.addBeforePublishPostProcessors(Correlation::propagate);
         return template;
     }
 }

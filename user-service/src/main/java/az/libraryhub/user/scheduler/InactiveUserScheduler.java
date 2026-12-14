@@ -22,8 +22,5 @@ public class InactiveUserScheduler {
         List<User> inactiveUsers = userRepository.findInactiveUsersSince(cutOff);
 
         log.info("SCHEDULER Found {} inactive users (no login in 90+ days)", inactiveUsers.size());
-        inactiveUsers.forEach(user -> log.info(
-                "SCHEDULER Inactive User: id={}, username={}, email={}, lastLoginAt={}",
-                user.getId(), user.getUsername(), user.getEmail(), user.getLastLoginAt()));
     }
 }

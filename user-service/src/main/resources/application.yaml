@@ -59,6 +59,17 @@ rabbitmq:
   routing-key-deactivated: user.deactivated
 
 logging:
+  file:
+    name: ${LIBRARYHUB_LOG_DIR:logs}/user-service.json
+  structured:
+    format:
+      file: ecs
+  logback:
+    rollingpolicy:
+      file-name-pattern: "${logging.file.name}.%d{yyyy-MM-dd}.%i"
+      max-file-size: 10MB
+      max-history: 7
+      total-size-cap: 100MB
   level:
-    az.libraryhub.user: DEBUG
+    az.libraryhub.user: INFO
     org.springframework.web: INFO

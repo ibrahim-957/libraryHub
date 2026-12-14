@@ -143,7 +143,12 @@ The Compose apps profile adds the two Java containers. Each selects Spring's doc
 
 After startup, open [User API](http://localhost:8081/api/swagger-ui/index.html) and [Book API](http://localhost:8082/api/swagger-ui/index.html). To switch back to IntelliJ, run `docker compose --profile apps stop user-service book-service`. To stop all services while preserving named volumes, run `docker compose --profile apps down`.
 
+### Optional centralized logging
+
+Run `./infrastructure/observability/prepare.sh` once, then `docker compose --profile observability up -d`. The services keep logging locally when this profile is off. See the [logging guide](infrastructure/observability/README.md) for TLS, Kibana login, Vault options, retention and how to stop just the logging stack.
+
 ## 📚 API Reference
+
 
 All endpoints are prefixed with `/api`. Authenticated endpoints require:
 ```
@@ -216,7 +221,7 @@ curl -X POST http://localhost:8082/api/borrows \
 
 ## 🧪 Testing
 
-Run each build from the repository root. Only book-service currently contains tests.
+Run each build from the repository root. Both services include correlation tests. Book-service also tests catalog, loan and scheduler behavior.
 
 ```bash
 (cd user-service && ./gradlew clean test bootJar)

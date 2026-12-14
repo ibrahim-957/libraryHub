@@ -1,0 +1,143 @@
+x-logging: &logging
+  profiles: [observability]
+  networks: [telemetry]
+  logging:
+    driver: local
+    options: {max-size: "10m", max-file: "2"}
+
+services:
+  elasticsearch:
+    <<: *logging
+    image: elastic/elasticsearch:9.6.0
+    mem_limit: 2g
+    ports: ["127.0.0.1:9200:9200"]
+    environment:
+      discovery.type: single-node
+      ES_JAVA_OPTS: "-Xms768m -Xmx768m -XX:ActiveProcessorCount=2"
+      ELASTIC_PASSWORD_FILE: /run/elastic
+      xpack.security.enabled: "true"
+      xpack.security.enrollment.enabled: "false"
+      xpack.security.http.ssl.enabled: "true"
+      xpack.security.http.ssl.key: node.key
+      xpack.security.http.ssl.certificate: node.crt
+      xpack.security.transport.ssl.enabled: "true"
+      xpack.security.transport.ssl.key: node.key
+      xpack.security.transport.ssl.certificate: node.crt
+      xpack.security.transport.ssl.certificate_authorities: ca.crt
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+      - ./.runtime/elastic:/run/elastic:ro
+      - ./.runtime/ca.crt:/usr/share/elasticsearch/config/ca.crt:ro
+      - ./.runtime/elasticsearch.key:/usr/share/elasticsearch/config/node.key:ro
+      - ./.runtime/elasticsearch.crt:/usr/share/elasticsearch/config/node.crt:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s --cacert config/ca.crt -o /dev/null -w '%{http_code}' https://localhost:9200 | grep -q 401"]
+      interval: 10s
+      retries: 15
+      timeout: 5s
+
+  elastic-setup:
+    <<: *logging
+    image: elastic/elasticsearch:9.6.0
+    depends_on:
+      elasticsearch: {condition: service_healthy}
+    entrypoint: ["/bin/bash", "/setup.sh"]
+    volumes:
+      - ./setup.sh:/setup.sh:ro
+      - ./.runtime/ca.crt:/run/ca.crt:ro
+      - ./.runtime/elastic:/run/elastic:ro
+      - ./.runtime/kibana:/run/kibana:ro
+      - ./.runtime/writer:/run/writer:ro
+      - ./.runtime/viewer:/run/viewer:ro
+
+  kibana:
+    <<: *logging
+    image: elastic/kibana:9.6.0
+    mem_limit: 1536m
+    ports: ["127.0.0.1:5601:5601"]
+    depends_on:
+      elastic-setup: {condition: service_completed_successfully}
+    environment:
+      NODE_OPTIONS: "--max-old-space-size=896"
+    entrypoint: ["/bin/bash","-ec"]
+    command:
+      - |
+        export KIBANA_PASSWORD=$$(cat /run/kibana)
+        export SESSION_KEY=$$(cat /run/session)
+        export SAVED_KEY=$$(cat /run/savedobjects)
+        export REPORT_KEY=$$(cat /run/reporting)
+        exec bin/kibana
+    volumes:
+      - kibana-data:/usr/share/kibana/data
+      - ./kibana.yml:/usr/share/kibana/config/kibana.yml:ro
+      - ./.runtime/kibana:/run/kibana:ro
+      - ./.runtime/session:/run/session:ro
+      - ./.runtime/savedobjects:/run/savedobjects:ro
+      - ./.runtime/reporting:/run/reporting:ro
+      - ./.runtime/ca.crt:/run/ca.crt:ro
+      - ./.runtime/kibana.crt:/run/kibana.crt:ro
+      - ./.runtime/kibana.key:/run/kibana.key:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --cacert /run/ca.crt https://localhost:5601/api/status >/dev/null"]
+      interval: 10s
+      retries: 20
+      timeout: 5s
+
+  dashboard-setup:
+    <<: *logging
+    image: elastic/elasticsearch:9.6.0
+    depends_on:
+      kibana: {condition: service_healthy}
+    entrypoint: ["/bin/bash", "/dashboard.sh"]
+    volumes:
+      - ./dashboard.sh:/dashboard.sh:ro
+      - ./dashboard.json:/dashboard.json:ro
+      - ./.runtime/elastic:/run/elastic:ro
+      - ./.runtime/ca.crt:/run/ca.crt:ro
+
+  logstash:
+
+    <<: *logging
+    image: elastic/logstash:9.6.0
+    mem_limit: 1280m
+    environment:
+      LS_JAVA_OPTS: "-Xms512m -Xmx512m -XX:ActiveProcessorCount=2"
+    depends_on:
+      elastic-setup: {condition: service_completed_successfully}
+    entrypoint: ["/bin/bash","-ec"]
+    command:
+      - |
+        export WRITER_PASSWORD=$$(cat /run/writer)
+        exec bin/logstash
+    volumes:
+      - logstash-data:/usr/share/logstash/data
+      - ./logstash.yml:/usr/share/logstash/config/logstash.yml:ro
+      - ./pipeline:/usr/share/logstash/pipeline:ro
+      - ./.runtime/writer:/run/writer:ro
+      - ./.runtime/ca.crt:/run/ca.crt:ro
+      - ./.runtime/logstash.key:/run/logstash.key:ro
+      - ./.runtime/logstash.crt:/run/logstash.crt:ro
+
+  filebeat:
+    <<: *logging
+    image: elastic/filebeat:9.6.0
+    mem_limit: 256m
+    depends_on: [logstash]
+    command: ["filebeat", "-e", "--strict.perms=false"]
+    volumes:
+      - beat-data:/usr/share/filebeat/data
+      - ./filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - ./.runtime/ca.crt:/run/ca.crt:ro
+      - ./.runtime/filebeat.key:/run/filebeat.key:ro
+      - ./.runtime/filebeat.crt:/run/filebeat.crt:ro
+      - ../../user-service/logs:/logs/user:ro
+      - ../../book-service/logs:/logs/book:ro
+      - ../../logs:/logs/ide:ro
+
+networks:
+  telemetry: {}
+volumes:
+  es-data:
+  kibana-data:
+  logstash-data:
+  beat-data:

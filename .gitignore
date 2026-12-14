@@ -2,3 +2,7 @@
 .env
 .env.*
 !.env.example
+
+# Logs and local Elastic credentials
+logs/
+/infrastructure/observability/.runtime/

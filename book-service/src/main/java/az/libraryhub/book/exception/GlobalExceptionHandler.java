@@ -17,28 +17,28 @@ import java.util.List;
 public class GlobalExceptionHandler {
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFoundException(NotFoundException e) {
-        log.warn("Not found exception: {}", e.getMessage());
+        log.warn("Not found exception: {}", e.getClass().getSimpleName());
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(buildError(HttpStatus.NOT_FOUND, e.getMessage(), null));
     }
 
     @ExceptionHandler(DuplicateException.class)
     public ResponseEntity<ErrorResponse> handleDuplicateException(DuplicateException e) {
-        log.warn("Duplicate exception: {}", e.getMessage());
+        log.warn("Duplicate exception: {}", e.getClass().getSimpleName());
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(buildError(HttpStatus.CONFLICT, e.getMessage(), null));
     }
 
     @ExceptionHandler(NoCopiesAvailableException.class)
     public ResponseEntity<ErrorResponse> handleNoCopiesAvailableException(NoCopiesAvailableException e) {
-        log.warn("No copies available: {}", e.getMessage());
+        log.warn("No copies available: {}", e.getClass().getSimpleName());
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(buildError(HttpStatus.CONFLICT, e.getMessage(), null));
     }
 
     @ExceptionHandler(AlreadyBorrowedException.class)
     public ResponseEntity<ErrorResponse> handleAlreadyBorrowedException(AlreadyBorrowedException e) {
-        log.warn("Already borrowed exception: {}", e.getMessage());
+        log.warn("Already borrowed exception: {}", e.getClass().getSimpleName());
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(buildError(HttpStatus.CONFLICT, e.getMessage(), null));
     }
@@ -51,14 +51,14 @@ public class GlobalExceptionHandler {
                         .message(e.getDefaultMessage())
                         .build())
                 .toList();
-        log.warn("Validation failed: {}", fieldErrors);
+        log.warn("Validation failed");
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(buildError(HttpStatus.BAD_REQUEST, "Validation failed", fieldErrors));
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleException(Exception ex) {
-        log.error("Unexpected error: {}", ex.getMessage());
+        log.error("Unexpected error: {}", ex.getClass().getSimpleName());
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(buildError(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", null));
     }

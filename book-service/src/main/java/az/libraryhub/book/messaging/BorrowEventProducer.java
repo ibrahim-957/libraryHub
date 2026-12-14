@@ -23,14 +23,12 @@ public class BorrowEventProducer {
     private String borrowReturnedKey;
 
     public void publishBorrowCreated(BorrowEvent event) {
-        log.info("Publishing Borrow Created event: borrowId={}, userId={}, bookId={}",
-                event.getBorrowId(), event.getUserId(), event.getBookId());
+        log.atInfo().addKeyValue("operation", "BorrowCreated.publish").log("Publishing message");
         rabbitTemplate.convertAndSend(exchange, borrowCreatedKey, event);
     }
 
     public void publishBorrowReturned(BorrowEvent event) {
-        log.info("Publishing Borrow Returned event: borrowId={}, userId={}, bookId={}",
-                event.getBorrowId(), event.getUserId(), event.getBookId());
+        log.atInfo().addKeyValue("operation", "BorrowReturned.publish").log("Publishing message");
         rabbitTemplate.convertAndSend(exchange, borrowReturnedKey, event);
     }
 }

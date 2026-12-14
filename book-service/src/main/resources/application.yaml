@@ -62,7 +62,18 @@ rabbitmq:
   queue-deactivated: book.user-deactivated.queue
 
 logging:
+  file:
+    name: ${LIBRARYHUB_LOG_DIR:logs}/book-service.json
+  structured:
+    format:
+      file: ecs
+  logback:
+    rollingpolicy:
+      file-name-pattern: "${logging.file.name}.%d{yyyy-MM-dd}.%i"
+      max-file-size: 10MB
+      max-history: 7
+      total-size-cap: 100MB
   level:
-    az.libraryhub.book: DEBUG
+    az.libraryhub.book: INFO
     org.springframework.amqp: INFO
-    org.springframework.cache: DEBUG
+    org.springframework.cache: INFO

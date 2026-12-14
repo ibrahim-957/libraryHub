@@ -36,7 +36,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public UserResponse register(RegisterRequest request) {
-        log.info("Register attempt for username={}", request.getUsername());
+        log.info("Register attempt");
         if (userRepository.existsByUsername(request.getUsername())) {
             throw new DuplicateUsernameException(request.getUsername());
         }
@@ -55,7 +55,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse login(LoginRequest request) {
-        log.info("Login attempt for username={}", request.getUsername());
+        log.info("Login attempt");
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
         );

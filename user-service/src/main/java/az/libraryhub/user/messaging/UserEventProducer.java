@@ -20,7 +20,7 @@ public class UserEventProducer {
     private String routingKeyDeactivated;
 
     public void publishUserDeactivated(UserDeactivatedEvent event) {
-        log.info("Publishing User Deactivated event: userId={}", event.getUserId());
+        log.atInfo().addKeyValue("operation", "UserDeactivated.publish").log("Publishing message");
         rabbitTemplate.convertAndSend(exchange, routingKeyDeactivated, event);
     }
 }

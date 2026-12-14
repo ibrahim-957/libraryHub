@@ -60,7 +60,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         try {
             return stringRedisTemplate.hasKey("denylist:user:" + userId);
         } catch (Exception ex) {
-            log.warn("Redis unavailable during denylist check, failing open: {}", ex.getMessage());
+            log.warn("Redis unavailable during denylist check, failing open: {}", ex.getClass().getSimpleName());
             return false;
         }
     }

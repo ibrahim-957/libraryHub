@@ -1,5 +1,6 @@
 package az.libraryhub.user.messaging;
 
+import az.libraryhub.user.logging.Correlation;
 import az.libraryhub.user.entity.BorrowHistory;
 import az.libraryhub.user.messaging.dto.BorrowEvent;
 import az.libraryhub.user.model.enums.BorrowStatus;
@@ -8,6 +9,7 @@ import az.libraryhub.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,10 +24,15 @@ public class BorrowEventConsumer {
 
     @RabbitListener(queues = "${rabbitmq.queue}")
     @Transactional
-    public void handleBorrowEvent(BorrowEvent event) {
-        log.info("Received Borrow Event: type={}, userId={}, bookId={}",
-                event.getEventType(), event.getUserId(), event.getBookId());
+    public void handleBorrowEvent(BorrowEvent event,
+            @Header(value = Correlation.HEADER, required = false) String correlationId) {
+        try (var scope = new Correlation(correlationId)) {
+            log.atInfo().addKeyValue("operation", "BorrowEvent.received").log("Message received");
+            process(event);
+        }
+    }
 
+    private void process(BorrowEvent event) {
         if (!userRepository.existsById(event.getUserId())) {
             log.warn("Received event for unknown userId={}", event.getUserId());
             return;
@@ -39,7 +46,7 @@ public class BorrowEventConsumer {
         switch (event.getEventType()) {
             case "BORROWED" -> handleBorrowed(event);
             case "RETURNED" -> handleReturned(event);
-            default -> log.warn("Received unsupported event type={}", event.getEventType());
+            default -> log.warn("Unsupported borrow event type");
         }
     }
 
