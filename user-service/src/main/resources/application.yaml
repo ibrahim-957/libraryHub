@@ -4,9 +4,20 @@ spring:
   application:
     name: user-service
 
+  config:
+    import:
+      - "vault:///secret/libraryhub/local/user-service"
+      - "vault:///secret/libraryhub/local/shared"
+  cloud:
+    vault:
+      uri: ${VAULT_ADDR:http://127.0.0.1:8200}
+      fail-fast: true
+      authentication: APPROLE
+      app-role:
+        role-id: ${USER_SERVICE_ROLE_ID}
+        secret-id: ${USER_SERVICE_SECRET_ID}
+
   datasource:
-    username: postgres
-    password: 12345
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -23,8 +34,6 @@ spring:
 
   rabbitmq:
     port: 5672
-    username: guest
-    password: guest
     listener:
       simple:
         retry:
@@ -40,7 +49,6 @@ server:
     context-path: /api
 
 jwt:
-  secret: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
   expiration: 86400000
 
 rabbitmq:

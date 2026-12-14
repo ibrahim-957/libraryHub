@@ -1,0 +1,4 @@
+# Local environment overrides must never contain committed credentials.
+.env
+.env.*
+!.env.example

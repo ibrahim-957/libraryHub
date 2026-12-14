@@ -1,12 +1,31 @@
 services:
+  vault:
+    image: hashicorp/vault:2.2.2
+    profiles: ["vault", "apps"]
+    command: ["server"]
+    restart: unless-stopped
+    environment:
+      VAULT_ADDR: http://127.0.0.1:8200
+    ports:
+      - "127.0.0.1:8200:8200"
+    volumes:
+      - ./infrastructure/vault/config:/vault/config:ro
+      - vault-raft:/vault/file
+    healthcheck:
+      # Readiness requires initialization and unsealing.
+      test: ["CMD", "vault", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
   postgres-users:
     image: postgres:16
     environment:
       POSTGRES_DB: users_db
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: "12345"
+      POSTGRES_PASSWORD: ${USERS_DB_ADMIN_PASSWORD:-}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres-users-data:/var/lib/postgresql/data
     healthcheck:
@@ -20,9 +39,9 @@ services:
     environment:
       POSTGRES_DB: books_db
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: "12345"
+      POSTGRES_PASSWORD: ${BOOKS_DB_ADMIN_PASSWORD:-}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres-books-data:/var/lib/postgresql/data
     healthcheck:
@@ -33,9 +52,12 @@ services:
 
   rabbitmq:
     image: rabbitmq:3-management
+    hostname: rabbitmq
+    volumes:
+      - rabbit-data:/var/lib/rabbitmq
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 5s
@@ -45,7 +67,7 @@ services:
   redis:
     image: redis:7
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -61,7 +83,12 @@ services:
     profiles: ["apps"]
     environment:
       SPRING_PROFILES_ACTIVE: docker
+      VAULT_ADDR: http://vault:8200
+      USER_SERVICE_ROLE_ID:
+      USER_SERVICE_SECRET_ID:
     depends_on:
+      vault:
+        condition: service_healthy
       postgres-users:
         condition: service_healthy
       rabbitmq:
@@ -76,7 +103,12 @@ services:
     profiles: ["apps"]
     environment:
       SPRING_PROFILES_ACTIVE: docker
+      VAULT_ADDR: http://vault:8200
+      BOOK_SERVICE_ROLE_ID:
+      BOOK_SERVICE_SECRET_ID:
     depends_on:
+      vault:
+        condition: service_healthy
       postgres-books:
         condition: service_healthy
       rabbitmq:
@@ -87,3 +119,5 @@ services:
 volumes:
   postgres-users-data:
   postgres-books-data:
+  vault-raft:
+  rabbit-data:

@@ -55,11 +55,67 @@ Both services use the servlet context path `/api` — every endpoint below is pr
 
 ## 🚀 Getting Started
 
-Run these commands from the repository root with Docker Desktop or Docker Engine and the Compose plugin. Use the included local credentials only in an isolated development environment.
+Run these commands from the repository root with Docker Desktop or Docker Engine and the Compose plugin. Use a trusted local machine. The applications obtain their credentials through Spring Cloud Vault.
+
+### Start Vault first
+
+Vault 2.2.2 runs as a single Raft node. Both services require an unsealed Vault. The default Compose group runs the databases, broker and Redis. Start Vault explicitly before launching the Java processes.
+
+```bash
+docker compose up -d vault
+docker compose exec vault vault status
+```
+
+Open [Vault UI](http://127.0.0.1:8200/ui/). The host port is restricted to loopback. API TLS is disabled for trusted local development only. Other containers on the Compose network can reach the API at http://vault:8200.
+
+On a fresh volume, expect Initialized=false and Sealed=true. Docker reports unhealthy until Vault is unsealed because the check measures readiness. For local learning, initialize once in the UI with three key shares and a threshold of two. Save all shares separately and protect the initial root token in secure storage outside this repository. Never share credentials in chat or screenshots. Losing the required shares can permanently lock you out.
+
+After initialization or a restart, run the following command twice, entering a different share at each hidden prompt.
+
+```bash
+docker compose exec vault vault operator unseal
+docker compose exec vault vault status
+```
+
+Verify Initialized=true and Sealed=false. Use `docker compose stop vault` to stop it. The vault-raft named volume persists across container replacement. Do not delete volumes with `down -v`. Single-node storage provides no redundancy.
+
+### One-time setup for a fresh installation
+
+Use the Vault UI to enable KV v2 at `secret/`. Create the following entries as strings.
+
+| Relative path | Keys |
+|---|---|
+| libraryhub/local/user-service | spring.datasource.username, spring.datasource.password, spring.rabbitmq.username, spring.rabbitmq.password |
+| libraryhub/local/book-service | Same four keys with independent credentials |
+| libraryhub/local/shared | jwt.secret |
+
+Use libraryhub_user and libraryhub_book respectively as the database and RabbitMQ usernames. Use distinct randomly generated passwords. Generate a fresh shared HMAC key with `openssl rand -hex 64`. Replacing that key invalidates old JWTs after restart.
+
+Enable AppRole at approle/. Create one ACL policy per service named libraryhub-user-service or libraryhub-book-service. Grant only read on the matching secret/data/libraryhub/local/<service> path and secret/data/libraryhub/local/shared. Attach the corresponding policy to each role. For this development setup, token TTL is 30 minutes, maximum token TTL is four hours and SecretID TTL is seven days. Issue replacement SecretIDs before expiry, update the relevant run configurations and restart. Keep root tokens and unseal keys out of application settings.
+
+On first initialization of empty PostgreSQL volumes supply distinct USERS_DB_ADMIN_PASSWORD and BOOKS_DB_ADMIN_PASSWORD through your private shell environment. The postgres image ignores these settings on already initialized volumes. Use interactive psql `\password postgres` to rotate an existing administrator password separately.
+
+After starting the databases and broker, provision matching accounts. For each fresh database, connect with `docker compose exec postgres-users psql -U postgres -d users_db` or the equivalent postgres-books and books_db. For the user database, run the following in psql. Substitute libraryhub_book in the book database.
+
+```sql
+CREATE ROLE libraryhub_user LOGIN;
+\password libraryhub_user
+GRANT USAGE, CREATE ON SCHEMA public TO libraryhub_user;
+```
+
+Enter the corresponding Vault database password at the prompt. For migrated databases, ensure the service role owns the existing application and Liquibase tables. Each role manages its own schema for Liquibase.
+
+In RabbitMQ Management create the two users with the matching Vault broker passwords and no admin tags. For vhost / set configure, write and read permissions to the matching expression.
+
+- User service — `^(library\.events|user\.borrow\.queue(\.dl[qx])?)$`
+- Book service — `^(library\.events|book\.user-deactivated\.queue)$`
+
+These accounts persist in the database and RabbitMQ named volumes. Updating KV alone does not update account passwords. Coordinate credential rotation and restart the affected service.
+
 
 ### Hybrid development (default)
 
-Install JDK 25. In IntelliJ, select it as both the project SDK and the Gradle JVM for each service. The services have separate Gradle builds.
+Install JDK 25. In IntelliJ, select it as both the project SDK and the Gradle JVM for each service. The services have separate Gradle builds. Set USER_SERVICE_ROLE_ID and USER_SERVICE_SECRET_ID only on UserServiceApplication. Set BOOK_SERVICE_ROLE_ID and BOOK_SERVICE_SECRET_ID only on BookServiceApplication. Keep IntelliJ run configurations private. For bootRun, export the same pair in the corresponding shell.
 
 ```bash
 docker compose up -d --wait
@@ -76,7 +132,7 @@ Spring defaults to the local profile, which uses localhost and the published por
 
 ### Full Docker environment
 
-Stop any locally running Java services first to free ports 8081 and 8082.
+Stop any locally running Java services first to free ports 8081 and 8082. Supply all four AppRole environment variables to Compose from a private shell. IntelliJ run variables do not propagate to Compose. Docker administrators can inspect container environment variables. Use this method only for local development. Avoid printing expanded Compose configuration.
 
 ```bash
 docker compose --profile apps up -d --build
