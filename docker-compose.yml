@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   postgres-users:
     image: postgres:16
@@ -60,14 +58,9 @@ services:
       dockerfile: Dockerfile
     ports:
       - "8081:8081"
+    profiles: ["apps"]
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-users:5432/users_db
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: "12345"
-      SPRING_RABBITMQ_HOST: rabbitmq
-      SPRING_RABBITMQ_PORT: 5672
-      SPRING_RABBITMQ_USERNAME: guest
-      SPRING_RABBITMQ_PASSWORD: guest
+      SPRING_PROFILES_ACTIVE: docker
     depends_on:
       postgres-users:
         condition: service_healthy
@@ -80,16 +73,9 @@ services:
       dockerfile: Dockerfile
     ports:
       - "8082:8082"
+    profiles: ["apps"]
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-books:5432/books_db
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: "12345"
-      SPRING_RABBITMQ_HOST: rabbitmq
-      SPRING_RABBITMQ_PORT: 5672
-      SPRING_RABBITMQ_USERNAME: guest
-      SPRING_RABBITMQ_PASSWORD: guest
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_PROFILES_ACTIVE: docker
     depends_on:
       postgres-books:
         condition: service_healthy

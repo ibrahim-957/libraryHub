@@ -1,6 +1,6 @@
 # LibraryHub 📚
 
-A microservices-based library management system built with Spring Boot 3, developed as a final project for a Java Backend course. LibraryHub manages a book catalog, user accounts, and borrowing operations across two independently deployable services.
+A microservices-based library management system built with Spring Boot 4, developed as a final project for a Java Backend course. LibraryHub manages a book catalog, user accounts, and borrowing operations across two independently deployable services.
 
 ## Overview
 
@@ -42,64 +42,50 @@ Both services use the servlet context path `/api` — every endpoint below is pr
 
 ## 🛠️ Technology Stack
 
-- **Spring Boot 3.5.15**, **Java 21**, **Gradle** (Groovy DSL)
+- **Spring Boot 4.1.3**, **Java 25**, **Gradle 9.5.1** (Groovy DSL)
 - **PostgreSQL** + **Spring Data JPA** + **Liquibase** (versioned migrations, one DB per service)
-- **Spring Security** + **JWT** (JJWT 0.12.x, HS256, shared signing secret across both services)
+- **Spring Security** + **JWT** (JJWT 0.12.x, HMAC, shared signing secret across both services)
 - **RabbitMQ** (Spring AMQP) for async events
 - **Redis** — response caching in `book-service` only
 - **Spring AOP** — method-level service-layer logging
 - **MapStruct** — entity/DTO mapping
 - **Lombok**
-- **Spock (Groovy 4.0)** — unit tests, built-in mocking, no Spring context
+- **Spock 2.5 (Groovy 5)** — unit tests, built-in mocking, no Spring context
 - **Docker / Docker Compose**
 
 ## 🚀 Getting Started
 
-### Prerequisites
+Run these commands from the repository root with Docker Desktop or Docker Engine and the Compose plugin. Use the included local credentials only in an isolated development environment.
 
-- **Java 21**
-- **Docker & Docker Compose** (recommended — see below)
-- If running services locally without Docker: **PostgreSQL 16**, **RabbitMQ**, **Redis** installed and running
+### Hybrid development (default)
 
-### Option A — Run everything with Docker Compose (recommended)
-
-This is the primary, tested way to run the project. It starts both Postgres instances, RabbitMQ, Redis, and both services, wired together automatically.
+Install JDK 25. In IntelliJ, select it as both the project SDK and the Gradle JVM for each service. The services have separate Gradle builds.
 
 ```bash
-git clone https://github.com/ibrahim-957/libraryHub.git
-cd libraryHub
-docker-compose up --build
+docker compose up -d --wait
 ```
 
-Wait for both services to report they've started (Postgres and RabbitMQ health checks gate service startup, so containers come up in the correct order automatically). Once running:
-
-- user-service: `http://localhost:8081/api`
-- book-service: `http://localhost:8082/api`
-
-To stop everything:
-```bash
-docker-compose down
-```
-
-To also wipe the database volumes (fresh Liquibase migrations on next start):
-```bash
-docker-compose down -v
-```
-
-### Option B — Run a service locally without Docker
-
-Since `user-service` and `book-service` are independent Gradle projects, each is built and run from **inside its own directory** — there is no root-level build.
+This starts two PostgreSQL instances, RabbitMQ and Redis. Run UserServiceApplication and BookServiceApplication in IntelliJ, or run these commands in separate terminals.
 
 ```bash
-cd user-service
-./gradlew bootRun
-```
-```bash
-cd book-service
-./gradlew bootRun
+(cd user-service && ./gradlew bootRun)
+(cd book-service && ./gradlew bootRun)
 ```
 
-For local runs you'll need Postgres, RabbitMQ, and (for book-service) Redis reachable at the hosts/ports configured in each service's `src/main/resources/application.yaml` (defaults to `localhost` with the ports in the table above).
+Spring defaults to the local profile, which uses localhost and the published ports above.
+
+### Full Docker environment
+
+Stop any locally running Java services first to free ports 8081 and 8082.
+
+```bash
+docker compose --profile apps up -d --build
+docker compose --profile apps logs -f user-service book-service
+```
+
+The Compose apps profile adds the two Java containers. Each selects Spring's docker profile, which uses Compose service names and internal ports. Both modes share the same database volumes. Shared settings are in application.yaml and connection details are in application-local.yaml and application-docker.yaml.
+
+After startup, open [User API](http://localhost:8081/api/swagger-ui/index.html) and [Book API](http://localhost:8082/api/swagger-ui/index.html). To switch back to IntelliJ, run `docker compose --profile apps stop user-service book-service`. To stop all services while preserving named volumes, run `docker compose --profile apps down`.
 
 ## 📚 API Reference
 
@@ -153,7 +139,7 @@ Authorization: Bearer <jwt_token>
 |---|---|---|---|
 | POST | `/borrows` | JWT | Borrow a book |
 | POST | `/borrows/{id}/return` | JWT | Return a borrowed book |
-| GET | `/borrows/my` | JWT | Current user's active borrows |
+| GET | `/borrows/my` | JWT | Current user's borrows (all statuses) |
 | GET | `/borrows/overdue` | ADMIN | All overdue borrows |
 | GET | `/borrows/{id}` | ADMIN | Borrow details by id |
 
@@ -174,11 +160,11 @@ curl -X POST http://localhost:8082/api/borrows \
 
 ## 🧪 Testing
 
-Each service is tested independently (Spock, Groovy):
+Run each build from the repository root. Only book-service currently contains tests.
 
 ```bash
-cd user-service && ./gradlew test
-cd book-service && ./gradlew test
+(cd user-service && ./gradlew clean test bootJar)
+(cd book-service && ./gradlew clean test bootJar)
 ```
 
 Test reports are written to `build/reports/tests/test/index.html` inside each service's directory.
@@ -201,8 +187,8 @@ Each change is a versioned, individually-numbered `.sql` file, grouped by releas
 ## 🔐 Security Notes
 
 - Passwords are hashed with BCrypt.
-- JWTs are signed with HS256 using a secret shared by both services (required so `book-service` can verify tokens issued by `user-service`).
-- `book-service` has no local user store; it trusts the `userId`/`role` claims embedded in a validated JWT. A user deactivated via `DELETE /users/{id}` is immediately denylisted for `book-service` requests via a Redis-backed check (JWTs are otherwise stateless and can't be revoked instantly on their own).
+- JWTs are signed with HMAC using a secret shared by both services (required so `book-service` can verify tokens issued by `user-service`).
+- `book-service` has no local user store; it trusts the `userId`/`role` claims embedded in a validated JWT. A user deactivated via `DELETE /users/{id}` is denylisted after the RabbitMQ consumer writes the user ID to Redis. This check currently allows access if Redis is unavailable.
 
 ## 📁 Project Structure
 

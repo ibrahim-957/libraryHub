@@ -1,4 +1,4 @@
-FROM eclipse-temurin:21-jdk-alpine AS build
+FROM eclipse-temurin:25-jdk-noble AS build
 WORKDIR /workspace
 
 # Copy only build config first so dependency resolution is cached
@@ -14,11 +14,11 @@ COPY src src
 RUN ./gradlew bootJar --no-daemon -x test
 
 # ---------- Runtime stage ----------
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-noble
 WORKDIR /app
 
 # Run as non-root
-RUN addgroup -S spring && adduser -S spring -G spring
+RUN groupadd --system spring && useradd --system --gid spring spring
 USER spring:spring
 
 COPY --from=build /workspace/build/libs/user-service-0.0.1-SNAPSHOT.jar app.jar

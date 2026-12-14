@@ -4,11 +4,12 @@ server:
     context-path: /api
 
 spring:
+  profiles:
+    default: local
   application:
     name: book-service
 
   datasource:
-    url: jdbc:postgresql://localhost:5433/books_db
     username: postgres
     password: 12345
     driver-class-name: org.postgresql.Driver
@@ -21,21 +22,18 @@ spring:
     properties:
       hibernate:
         format_sql: true
-        dialect: org.hibernate.dialect.PostgreSQLDialect
 
   liquibase:
     change-log: classpath:/db/changelog/db.changelog-master.yaml
     enabled: true
 
   rabbitmq:
-    host: localhost
     port: 5672
     username: guest
     password: guest
 
   data:
     redis:
-      host: localhost
       port: 6379
 
   cache:

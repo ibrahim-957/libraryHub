@@ -1,0 +1,8 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://postgres-books:5432/books_db
+  rabbitmq:
+    host: rabbitmq
+  data:
+    redis:
+      host: redis
