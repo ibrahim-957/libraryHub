@@ -4,11 +4,10 @@ The apps emit ECS JSON to rotating local files and keep human-readable terminal 
 
 ## Start and stop
 
-Use the repository root and a current Docker Compose plugin with include support. Docker Desktop on Apple silicon is the tested environment. Run the first command once per checkout, before starting logging. It creates a private development CA, certificates and random local passwords. It does not write to Vault. Keep the generated .runtime directory private and back it up securely alongside the data volume.
+Use the repository root and a current Docker Compose plugin with include support. Docker Desktop on Apple silicon is the tested environment. For a Vault-managed installation, start and unseal Vault first. Run the following on every logging startup. Plain Compose up alone reuses local files without checking Vault.
 
 ```sh
-./infrastructure/observability/prepare.sh
-docker compose --profile observability up -d
+./infrastructure/observability/start.sh
 docker compose --profile observability ps -a
 ```
 
@@ -48,7 +47,18 @@ For a cross-service check, borrow a book with an authenticated account and searc
 
 The local account files are elastic (administrator), kibana (kibana_system), writer (lh_writer) and viewer (libraryhub). Only the setup jobs and Elasticsearch receive the admin credential. The applications need no Elastic credentials. Private files are ignored by Git. Individual files have container-readable permissions inside a host directory with mode 700. Use only on a trusted development machine.
 
-To use Vault, create a separate KV v2 entry at secret/libraryhub/local/observability manually. Use the four file names above as keys. Each value must be a separate 64-character lowercase hex string. For an existing installation copy its current values privately, one at a time. Keep access separate from the Java AppRoles. Grant a dedicated operator token read on secret/data/libraryhub/local/observability only. With that token in VAULT_TOKEN, run `./infrastructure/observability/prepare.sh --vault`, then unset VAULT_TOKEN. This mode reads from the local Vault API, refuses conflicting values and materializes missing passwords. It requires Ruby and curl. It does not fetch TLS private keys or rotate existing passwords. Never use the root token for this.
+For a fresh local installation without Vault, run `./infrastructure/observability/prepare.sh --local` then `docker compose --profile observability up -d`. Never regenerate credentials for an existing data volume. To migrate, copy the existing 64-character lowercase hex strings into KV v2 under `secret/libraryhub/local/observability/` using this mapping.
+
+| Path suffix | Vault key → local file |
+| --- | --- |
+| elasticsearch | ELASTIC_PASSWORD → elastic, VIEWER_PASSWORD → viewer |
+| kibana | KIBANA_PASSWORD → kibana, SESSION_KEY → session, SAVED_KEY → savedobjects, REPORT_KEY → reporting |
+| logstash | WRITER_PASSWORD → writer |
+
+Give the dedicated observability AppRole read access only to these three exact paths under `secret/data/libraryhub/local/observability/`. Put OBSERVABILITY_ROLE_ID and OBSERVABILITY_SECRET_ID in the Git-ignored root .env (mode 600), one unquoted NAME=value per line. Replace the SecretID when it expires (seven days for this role). Keep both values private.
+
+The startup script runs `./infrastructure/observability/prepare.sh --vault` before Compose up. This requires Ruby and OpenSSL. The one-shot Agent uses private temporary files and the local Docker network (HTTP, trusted development only). Preparation checks all seven values before installing missing files. A mismatch stops startup. Check Vault against your backup before retrying. This does not rotate credentials. Local plaintext runtime copies remain for container mounts. TLS keys stay local. Running prepare.sh alone selects Vault when the AppRole entries or .runtime/.vault-managed marker are present.
+
 
 Keep the original .runtime directory across restarts. Deleting it while retaining Elasticsearch data can break authentication. Back up the Kibana encryption keys too. Certificate validity is one year. Rerun preparation to replace expired certificates, then recreate the affected logging containers. For deployment use managed certificates and workload identity.
 

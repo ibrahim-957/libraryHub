@@ -6,24 +6,48 @@ umask 077
 mkdir -p .runtime
 chmod 700 .runtime
 cd .runtime
-if [ "${1:-}" = "--vault" ]; then
-  : "${VAULT_TOKEN:?Set a scoped, read-only token for the observability KV path}"
-  # Optional, read-only operator token. No app role may read this path.
-  printf 'X-Vault-Token: %s\n' "$VAULT_TOKEN" |
-    curl -fsS --noproxy '*' -H @- http://127.0.0.1:8200/v1/secret/data/libraryhub/local/observability |
-    ruby -rjson -e '
-      values=JSON.parse(STDIN.read).fetch("data").fetch("data")
-      %w[elastic kibana writer viewer].each do |name|
-        value=values.fetch(name)
-        abort("Expected a hex secret of 64 characters") unless value.match?(/\A[0-9a-f]{64}\z/)
-        abort("Local credential mismatch: #{name}") if File.exist?(name) && File.read(name).strip!=value
-      end
-      %w[elastic kibana writer viewer].each {|k| File.write(k,values[k]+"\n") unless File.exist?(k)}'
-  unset VAULT_TOKEN
+root=$(cd ../../.. && pwd)
+case "${1:-}" in
+  --vault) mode=vault ;;
+  --local) mode=local ;;
+  '') mode=local
+      if grep -q '^OBSERVABILITY_' "$root/.env" 2>/dev/null || [ -f .vault-managed ]; then mode=vault; fi ;;
+  *) echo 'Usage: prepare.sh [--vault|--local]' >&2; exit 1 ;;
+esac
+if [ "$mode" = vault ]; then
+  stage=$(mktemp -d "$PWD/.agent.XXXXXXXX")
+  trap 'rm -rf "$stage"' EXIT
+  trap 'exit 1' INT TERM HUP
+  ruby - "$root/.env" "$stage" <<'RUBY'
+env, stage = ARGV
+lines = File.readlines(env, chomp: true)
+%w[role secret].each do |name|
+  key = "OBSERVABILITY_#{name.upcase}_ID"
+  entries = lines.select { |l| l.start_with?(key + "=") }
+  value = entries.first.to_s.split("=", 2).last
+  abort "Expected one unquoted UUID for #{key}" unless entries.size == 1 && value =~ /\A[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\z/i
+  File.write(File.join(stage, name), value)
+end
+RUBY
+  (cd "$root" && docker compose run --rm -T --no-deps --user "$(id -u):$(id -g)" -v "$stage:/stage" observability-agent)
+  ruby - "$stage" <<'RUBY'
+names = %w[elastic kibana writer viewer session savedobjects reporting]
+names.each do |name|
+  value = File.read(File.join(ARGV.first, name)).chomp
+  abort "Invalid Vault value for #{name}" unless value =~ /\A[0-9a-f]{64}\z/
+  abort "Local credential mismatch: #{name}" if File.exist?(name) && File.read(name).chomp != value
+end
+names.each do |name|
+  File.rename(File.join(ARGV.first, name), name) unless File.exist?(name)
+end
+puts "Verified all seven Vault values. Existing credentials preserved."
+RUBY
+  touch .vault-managed
+else
+  for name in elastic kibana writer viewer session savedobjects reporting; do
+    [ -s "$name" ] || openssl rand -hex 32 > "$name"
+  done
 fi
-for name in elastic kibana writer viewer session savedobjects reporting; do
-  [ -s "$name" ] || openssl rand -hex 32 > "$name"
-done
 if [ ! -s ca.crt ]; then
   openssl req -x509 -newkey rsa:3072 -nodes -days 1825 -subj '/CN=LibraryHub development CA' \
     -keyout ca.key -out ca.crt -config /dev/stdin <<'CFG'

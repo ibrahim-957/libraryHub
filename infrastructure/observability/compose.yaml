@@ -6,6 +6,15 @@ x-logging: &logging
     options: {max-size: "10m", max-file: "2"}
 
 services:
+  observability-agent:
+    profiles: [vault-prepare]
+    image: hashicorp/vault:2.2.2
+    entrypoint: ["timeout", "45", "vault", "agent", "-config=/agent.hcl"]
+    volumes:
+      - ./agent.hcl:/agent.hcl:ro
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
   elasticsearch:
     <<: *logging
     image: elastic/elasticsearch:9.6.0
