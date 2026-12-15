@@ -28,6 +28,7 @@ public class RabbitConfig {
             MessageConverter jacksonMessageConverter) {
         RabbitTemplate template = new RabbitTemplate(connectionFactory);
         template.setMessageConverter(jacksonMessageConverter);
+        template.setMandatory(true);
         template.addBeforePublishPostProcessors(Correlation::propagate);
         return template;
     }

@@ -61,7 +61,7 @@ class BorrowServiceSpec extends Specification {
         then: "available copies is decremented and event is published"
         book.getAvailableCopies() == 2
         1 * bookRepository.save(book)
-        1 * eventProducer.publishBorrowCreated(_ as BorrowEvent)
+        1 * eventProducer.enqueue(_ as BorrowEvent)
         result.id == 10L
     }
 
@@ -77,7 +77,7 @@ class BorrowServiceSpec extends Specification {
         then: "an exception is thrown and nothing is saved"
         thrown(NoCopiesAvailableException)
         0 * borrowRepository.save(_)
-        0 * eventProducer.publishBorrowCreated(_)
+        0 * eventProducer.enqueue(_)
     }
 
     def "should throw AlreadyBorrowedException when user already has an active borrow"() {
@@ -93,7 +93,7 @@ class BorrowServiceSpec extends Specification {
         then: "an exception is thrown and copies are unchanged"
         thrown(AlreadyBorrowedException)
         book.getAvailableCopies() == 2
-        0 * eventProducer.publishBorrowCreated(_)
+        0 * eventProducer.enqueue(_)
     }
 
     def "should throw NotFoundException when book does not exist"() {
@@ -115,7 +115,7 @@ class BorrowServiceSpec extends Specification {
                 .status(BorrowStatus.BORROWED).build()
         def expectedResponse = BorrowResponse.builder().id(10L).status(BorrowStatus.RETURNED).build()
 
-        borrowRepository.findById(10L) >> Optional.of(borrow)
+        borrowRepository.findOwnedForUpdate(10L, 1L) >> Optional.of(borrow)
         bookRepository.findByIdForUpdate(5L) >> Optional.of(book)
         borrowRepository.save(_ as Borrow) >> borrow
         borrowMapper.toResponse(borrow) >> expectedResponse
@@ -125,8 +125,60 @@ class BorrowServiceSpec extends Specification {
 
         then: "status is RETURNED and copies incremented"
         borrow.getStatus() == BorrowStatus.RETURNED
+        borrow.returnedBy == 1L
         book.getAvailableCopies() == 2
-        1 * eventProducer.publishBorrowReturned(_ as BorrowEvent)
+        1 * eventProducer.enqueue(_ as BorrowEvent)
         result.status == BorrowStatus.RETURNED
+    }
+
+    def "admin records a return on behalf of the original borrower"() {
+        given:
+        SecurityContextHolder.context.authentication = new UsernamePasswordAuthenticationToken(
+                99L, null, org.springframework.security.core.authority.AuthorityUtils.createAuthorityList('ROLE_ADMIN'))
+        def book = new Book(id: 5L, availableCopies: 0, totalCopies: 1)
+        def loan = new Borrow(id: 10L, userId: 1L, book: book, status: status)
+        bookRepository.findByIdForUpdate(5L) >> Optional.of(book)
+        borrowRepository.save(loan) >> loan
+
+        when:
+        borrowService.returnBook(10L)
+
+        then:
+        1 * borrowRepository.findForAdminReturn(10L) >> Optional.of(loan)
+        loan.userId == 1L
+        loan.returnedBy == 99L
+        book.availableCopies == 1
+        1 * eventProducer.enqueue({ it.userId == 1L && it.borrowId == 10L })
+
+        where:
+        status << [BorrowStatus.BORROWED, BorrowStatus.OVERDUE]
+    }
+
+    def "a retry returns the saved record without another inventory change or event"() {
+        given:
+        def borrow = new Borrow(id: 10L, userId: 1L, status: BorrowStatus.RETURNED)
+        def saved = new BorrowResponse(id: 10L, status: BorrowStatus.RETURNED)
+        borrowRepository.findOwnedForUpdate(10L, 1L) >> Optional.of(borrow)
+        borrowMapper.toResponse(borrow) >> saved
+
+        when:
+        def response = borrowService.returnBook(10L)
+
+        then:
+        response == saved
+        0 * borrowRepository.save(_)
+        0 * bookRepository._
+        0 * eventProducer._
+    }
+
+    def "a missing or unowned loan cannot be returned"() {
+        when:
+        borrowService.returnBook(10L)
+
+        then:
+        1 * borrowRepository.findOwnedForUpdate(10L, 1L) >> Optional.empty()
+        thrown(NotFoundException)
+        0 * bookRepository._
+        0 * eventProducer._
     }
 }

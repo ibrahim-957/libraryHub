@@ -51,6 +51,9 @@ public class Borrow {
     @Column(name = "returned_at")
     private LocalDateTime returnedAt;
 
+    @Column(name = "returned_by")
+    private Long returnedBy;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     @Builder.Default

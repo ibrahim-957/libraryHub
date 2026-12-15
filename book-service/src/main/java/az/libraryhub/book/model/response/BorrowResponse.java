@@ -22,5 +22,6 @@ public class BorrowResponse {
     private LocalDateTime borrowedAt;
     private LocalDate dueDate;
     private LocalDateTime returnedAt;
+    private Long returnedBy;
     private BorrowStatus status;
 }

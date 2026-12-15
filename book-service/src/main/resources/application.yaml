@@ -39,6 +39,9 @@ spring:
     enabled: true
 
   rabbitmq:
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    connection-timeout: 3s
     port: 5672
 
   data:

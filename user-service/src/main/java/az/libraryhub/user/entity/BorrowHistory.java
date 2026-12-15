@@ -29,6 +29,9 @@ public class BorrowHistory {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "borrow_id", unique = true)
+    private Long borrowId;
+
     @Column(name = "user_id", nullable = false)
     private Long userId;
 

@@ -16,7 +16,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
@@ -25,7 +24,6 @@ import java.util.List;
 
 @Entity
 @Table(name = "books")
-@SQLRestriction("is_active = true")
 @Getter
 @Setter
 @AllArgsConstructor

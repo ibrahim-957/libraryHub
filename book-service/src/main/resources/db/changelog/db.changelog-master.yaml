@@ -4,3 +4,5 @@ databaseChangeLog:
       relativeToChangelogFile: false
   - includeAll:
       path: db/changelog/v1.1/
+  - includeAll:
+      path: db/changelog/v1.2/

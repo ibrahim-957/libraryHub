@@ -17,5 +17,6 @@ public class BorrowEvent {
     private String bookTitle;
     private Long userId;
     private String eventType;
+    private LocalDateTime borrowedAt;
     private LocalDateTime timestamp;
 }

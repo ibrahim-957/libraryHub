@@ -1,34 +1,30 @@
 package az.libraryhub.book.messaging;
 
+import az.libraryhub.book.logging.Correlation;
 import az.libraryhub.book.messaging.dto.BorrowEvent;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
-@Slf4j
+import java.util.UUID;
+
 @Component
 @RequiredArgsConstructor
+@Transactional(propagation = Propagation.MANDATORY)
 public class BorrowEventProducer {
-    private final RabbitTemplate rabbitTemplate;
+    private final JdbcTemplate jdbc;
+    private final ObjectMapper mapper;
 
-    @Value("${rabbitmq.exchange}")
-    private String exchange;
-
-    @Value("${rabbitmq.routing-key.borrow-created}")
-    private String borrowCreatedKey;
-
-    @Value("${rabbitmq.routing-key.borrow-returned}")
-    private String borrowReturnedKey;
-
-    public void publishBorrowCreated(BorrowEvent event) {
-        log.atInfo().addKeyValue("operation", "BorrowCreated.publish").log("Publishing message");
-        rabbitTemplate.convertAndSend(exchange, borrowCreatedKey, event);
-    }
-
-    public void publishBorrowReturned(BorrowEvent event) {
-        log.atInfo().addKeyValue("operation", "BorrowReturned.publish").log("Publishing message");
-        rabbitTemplate.convertAndSend(exchange, borrowReturnedKey, event);
+    public void enqueue(BorrowEvent event) {
+        UUID id = UUID.randomUUID();
+        String correlation = Correlation.current();
+        jdbc.update("""
+                INSERT INTO borrow_outbox(id, borrow_id, event_type, payload, correlation_id)
+                VALUES (?, ?, ?, CAST(? AS jsonb), ?)
+                """, id, event.getBorrowId(), event.getEventType(), mapper.writeValueAsString(event),
+                correlation == null ? id.toString() : correlation);
     }
 }

@@ -1,85 +1,63 @@
 package az.libraryhub.user.messaging;
 
 import az.libraryhub.user.logging.Correlation;
-import az.libraryhub.user.entity.BorrowHistory;
 import az.libraryhub.user.messaging.dto.BorrowEvent;
-import az.libraryhub.user.model.enums.BorrowStatus;
-import az.libraryhub.user.repository.BorrowHistoryRepository;
-import az.libraryhub.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.LocalDateTime;
 
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class BorrowEventConsumer {
-    private final UserRepository userRepository;
-    private final BorrowHistoryRepository borrowHistoryRepository;
+    private final JdbcTemplate jdbc;
 
     @RabbitListener(queues = "${rabbitmq.queue}")
     @Transactional
     public void handleBorrowEvent(BorrowEvent event,
             @Header(value = Correlation.HEADER, required = false) String correlationId) {
-        try (var scope = new Correlation(correlationId)) {
-            log.atInfo().addKeyValue("operation", "BorrowEvent.received").log("Message received");
-            process(event);
+        try (var ignored = new Correlation(correlationId)) {
+            boolean returned = "RETURNED".equals(event.getEventType());
+            if (event.getBorrowId() == null || event.getTimestamp() == null
+                    || (!returned && !"BORROWED".equals(event.getEventType()))) {
+                throw new IllegalArgumentException("Invalid borrowing event");
+            }
+            var borrowedAt = returned ? event.getBorrowedAt() : event.getTimestamp();
+            if (borrowedAt == null) {
+                // Old return messages have no creation timestamp. Never guess by user and book.
+                int matched = jdbc.update("""
+                        UPDATE borrow_history SET status='RETURNED', returned_at=coalesce(returned_at, ?)
+                        WHERE borrow_id=? AND user_id=? AND book_id=?
+                        """, event.getTimestamp(), event.getBorrowId(), event.getUserId(), event.getBookId());
+                if (matched == 0) {
+                    throw new IllegalStateException("Unmatched legacy return");
+                }
+            } else {
+                // The loan ID is stable across deliveries. RETURNED is terminal even if it arrives first.
+                int changed = jdbc.update("""
+                        INSERT INTO borrow_history(borrow_id,user_id,book_id,book_title,borrowed_at,returned_at,status)
+                        VALUES (?,?,?,?,?,?,?)
+                        ON CONFLICT (borrow_id) DO UPDATE SET status='RETURNED', returned_at=excluded.returned_at
+                        WHERE excluded.status='RETURNED' AND borrow_history.status <> 'RETURNED'
+                        AND borrow_history.user_id=excluded.user_id AND borrow_history.book_id=excluded.book_id
+                        """, event.getBorrowId(), event.getUserId(), event.getBookId(), event.getBookTitle(),
+                        borrowedAt, returned ? event.getTimestamp() : null, event.getEventType());
+                if (changed == 0) {
+                    // A duplicate is safe only when the original loan belongs to the same borrower and book.
+                    Boolean sameLoan = jdbc.queryForObject("""
+                            SELECT EXISTS (SELECT 1 FROM borrow_history
+                            WHERE borrow_id=? AND user_id=? AND book_id=?)
+                            """, Boolean.class, event.getBorrowId(), event.getUserId(), event.getBookId());
+                    if (!Boolean.TRUE.equals(sameLoan)) {
+                        throw new IllegalStateException("Conflicting borrow event identity");
+                    }
+                }
+            }
+            log.atInfo().addKeyValue("operation", "BorrowEvent.received").log("Processed borrow event");
         }
-    }
-
-    private void process(BorrowEvent event) {
-        if (!userRepository.existsById(event.getUserId())) {
-            log.warn("Received event for unknown userId={}", event.getUserId());
-            return;
-        }
-
-        if (event.getEventType() == null) {
-            log.warn("Discarding borrow event with null eventType for userId={}", event.getUserId());
-            return;
-        }
-
-        switch (event.getEventType()) {
-            case "BORROWED" -> handleBorrowed(event);
-            case "RETURNED" -> handleReturned(event);
-            default -> log.warn("Unsupported borrow event type");
-        }
-    }
-
-    private void handleBorrowed(BorrowEvent event) {
-        boolean alreadyRecorded = borrowHistoryRepository
-                .findActiveBorrow(event.getUserId(), event.getBookId(), BorrowStatus.BORROWED)
-                .isPresent();
-
-        if (alreadyRecorded) {
-            log.warn("Duplicated BORROWED event ignored for userId={}, bookId={}",
-                    event.getUserId(), event.getBookId());
-            return;
-        }
-
-        BorrowHistory history = BorrowHistory.builder()
-                .userId(event.getUserId())
-                .bookId(event.getBookId())
-                .bookTitle(event.getBookTitle())
-                .borrowedAt(event.getTimestamp() != null ? event.getTimestamp() : LocalDateTime.now())
-                .status(BorrowStatus.BORROWED)
-                .build();
-        borrowHistoryRepository.save(history);
-        log.info("Saved borrow history for userId={}, bookId={}", event.getUserId(), event.getBookId());
-    }
-
-    private void handleReturned(BorrowEvent event) {
-        borrowHistoryRepository
-                .findActiveBorrow(event.getUserId(), event.getBookId(), BorrowStatus.BORROWED)
-                .ifPresent(history -> {
-                    history.setStatus(BorrowStatus.RETURNED);
-                    history.setReturnedAt(LocalDateTime.now());
-                    borrowHistoryRepository.save(history);
-                    log.info("Marked borrow as RETURNED for userId={}, bookId={}", event.getUserId(), event.getBookId());
-                });
     }
 }
