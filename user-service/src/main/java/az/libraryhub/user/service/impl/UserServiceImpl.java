@@ -4,13 +4,12 @@ import az.libraryhub.user.entity.User;
 import az.libraryhub.user.exception.DuplicateEmailException;
 import az.libraryhub.user.exception.NotFoundException;
 import az.libraryhub.user.mapper.UserMapper;
-import az.libraryhub.user.messaging.UserEventProducer;
-import az.libraryhub.user.messaging.dto.UserDeactivatedEvent;
 import az.libraryhub.user.model.request.UpdateProfileRequest;
 import az.libraryhub.user.model.response.BorrowHistoryResponse;
 import az.libraryhub.user.model.response.UserResponse;
 import az.libraryhub.user.repository.BorrowHistoryRepository;
 import az.libraryhub.user.repository.UserRepository;
+import az.libraryhub.user.security.Revocations;
 import az.libraryhub.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,7 +18,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -28,7 +26,7 @@ public class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
     private final BorrowHistoryRepository borrowHistoryRepository;
     private final UserMapper userMapper;
-    private final UserEventProducer userEventProducer;
+    private final Revocations revocations;
 
     @Override
     public UserResponse getMyProfile(String username) {
@@ -75,12 +73,7 @@ public class UserServiceImpl implements UserService {
         user.setActive(false);
         userRepository.save(user);
 
-        userEventProducer.publishUserDeactivated(
-                UserDeactivatedEvent.builder()
-                        .userId(user.getId())
-                        .deactivatedAt(LocalDateTime.now())
-                        .build()
-        );
+        revocations.deactivate(id);
     }
 
     private User findByUsernameOrThrow(String username) {

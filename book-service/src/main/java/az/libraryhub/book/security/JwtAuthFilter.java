@@ -1,6 +1,8 @@
 package az.libraryhub.book.security;
 
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
+import org.springframework.dao.DataAccessException;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -33,15 +35,19 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String token = resolveToken(request);
 
-        if (StringUtils.hasText(token) && jwtTokenProvider.validateToken(token)) {
-            Long userId = jwtTokenProvider.getUserId(token);
-
-            if (isDenied(userId)) {
+        Claims claims = token == null ? null : jwtTokenProvider.verify(token);
+        if (claims != null) {
+            Long userId = claims.get("userId", Long.class);
+            int denial = denialStatus(claims.getId(), userId);
+            if (denial == HttpServletResponse.SC_UNAUTHORIZED) {
+                filterChain.doFilter(request, response);
+                return;
+            }
+            if (denial == HttpServletResponse.SC_FORBIDDEN) {
                 writeForbidden(response, "Account is deactivated");
                 return;
             }
-
-            String role = jwtTokenProvider.getRole(token);
+            String role = claims.get("role", String.class);
 
             UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(
@@ -56,13 +62,20 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    private boolean isDenied(Long userId) {
+    private int denialStatus(String tokenId, Long userId) {
         try {
-            return stringRedisTemplate.hasKey("denylist:user:" + userId);
-        } catch (Exception ex) {
+            List<String> flags = stringRedisTemplate.opsForValue()
+                    .multiGet(List.of("auth:revoked:" + tokenId, "denylist:user:" + userId));
+            if (flags != null && flags.get(0) != null) {
+                return HttpServletResponse.SC_UNAUTHORIZED;
+            }
+            if (flags != null && flags.get(1) != null) {
+                return HttpServletResponse.SC_FORBIDDEN;
+            }
+        } catch (DataAccessException ex) {
             log.warn("Redis unavailable during denylist check, failing open: {}", ex.getClass().getSimpleName());
-            return false;
         }
+        return 0;
     }
 
     private void writeForbidden(HttpServletResponse response, String message) throws IOException {

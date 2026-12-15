@@ -1,5 +1,6 @@
 package az.libraryhub.user.security;
 
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -8,7 +9,6 @@ import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
@@ -23,6 +23,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private static final String AUTH_HEADER = "Authorization";
     private static final String BEARER_PREFIX = "Bearer ";
 
+    private final Revocations revocations;
     private final JwtTokenProvider jwtTokenProvider;
     private final CustomUserDetailsService userDetailsService;
 
@@ -34,11 +35,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         String token = resolveToken(request);
 
-        if (token != null && jwtTokenProvider.validateToken(token)
-                && SecurityContextHolder.getContext().getAuthentication() == null) {
-            String username = jwtTokenProvider.getUserName(token);
+        Claims claims = token == null ? null : jwtTokenProvider.verify(token);
+        if (claims != null && SecurityContextHolder.getContext().getAuthentication() == null
+                && !revocations.isRevoked(claims.getId())) {
+            String username = claims.getSubject();
 
-            UserDetails userDetails;
+            CustomUserDetails userDetails;
 
             try {
                 userDetails = userDetailsService.loadUserByUsername(username);
@@ -47,6 +49,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 return;
             }
 
+            if (!userDetails.getId().equals(claims.get("userId", Long.class))) {
+                filterChain.doFilter(request, response);
+                return;
+            }
+            request.setAttribute("verifiedJwt", claims);
             if (!userDetails.isEnabled()) {
                 writeForbidden(response, "Account is deactivated");
                 return;

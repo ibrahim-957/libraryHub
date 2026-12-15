@@ -3,3 +3,7 @@ spring:
     url: jdbc:postgresql://postgres-users:5432/users_db
   rabbitmq:
     host: rabbitmq
+
+  data:
+    redis:
+      host: redis

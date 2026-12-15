@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
@@ -26,6 +27,7 @@ public class JwtTokenProvider {
         Date expiry = new Date(now.getTime() + jwtProperties.getExpiration());
 
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(userDetails.getUsername())
                 .claim(CLAIM_USER_ID, userDetails.getId())
                 .claim(CLAIM_ROLE, userDetails.getRole().name())
@@ -39,34 +41,23 @@ public class JwtTokenProvider {
         return jwtProperties.getExpiration();
     }
 
-    public String getUserName(String token) {
-        return parseClaims(token).getSubject();
-    }
-
-    public Long getUserId(String token) {
-        return parseClaims(token).get(CLAIM_USER_ID, Long.class);
-    }
-
-    public String getRole(String token) {
-        return parseClaims(token).get(CLAIM_ROLE, String.class);
-    }
-
-    public boolean validateToken(String token) {
+    public Claims verify(String token) {
         try {
-            parseClaims(token);
-            return true;
+            Claims claims = Jwts.parser()
+                    .verifyWith(signingKey())
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+            if (claims.getId() == null || claims.getId().isBlank() || claims.getExpiration() == null
+                    || claims.getSubject() == null || claims.get(CLAIM_USER_ID, Long.class) == null
+                    || claims.get(CLAIM_ROLE, String.class) == null) {
+                return null;
+            }
+            return claims;
         } catch (JwtException | IllegalArgumentException ex) {
-            log.warn("Invalid JWT token: {}", ex.getClass().getSimpleName());
-            return false;
+            log.debug("Invalid JWT: {}", ex.getClass().getSimpleName());
+            return null;
         }
-    }
-
-    private Claims parseClaims(String token) {
-        return Jwts.parser()
-                .verifyWith(signingKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
     }
 
     private SecretKey signingKey() {

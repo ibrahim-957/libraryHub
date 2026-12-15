@@ -37,14 +37,15 @@ public class SecurityConfig {
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                        .requestMatchers("/auth/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/register").permitAll()
                         .requestMatchers(HttpMethod.GET, "/users/me", "/users/me/borrows").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/users/me").authenticated()
                         .requestMatchers("/users/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(ex ->
-                        ex.accessDeniedHandler((request,
+                        ex.authenticationEntryPoint((request, response, error) -> response.setStatus(401))
+                          .accessDeniedHandler((request,
                                                 response,
                                                 accessDeniedException) -> {
                             response.setStatus(HttpServletResponse.SC_FORBIDDEN);

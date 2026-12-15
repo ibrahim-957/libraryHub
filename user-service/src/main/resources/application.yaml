@@ -17,6 +17,11 @@ spring:
         role-id: ${USER_SERVICE_ROLE_ID}
         secret-id: ${USER_SERVICE_SECRET_ID}
 
+  data:
+    redis:
+      timeout: 1s
+      connect-timeout: 1s
+
   datasource:
     driver-class-name: org.postgresql.Driver
 
@@ -49,14 +54,13 @@ server:
     context-path: /api
 
 jwt:
-  expiration: 86400000
+  expiration: 3600000
 
 rabbitmq:
   exchange: library.events
   queue: user.borrow.queue
   routing-key-borrowed: borrow.created
   routing-key-returned: borrow.returned
-  routing-key-deactivated: user.deactivated
 
 logging:
   file:

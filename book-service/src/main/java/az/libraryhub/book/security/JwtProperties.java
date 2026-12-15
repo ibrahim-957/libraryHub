@@ -17,5 +17,4 @@ public class JwtProperties {
     @NotBlank
     @Size(min = 32)
     private String secret;
-    private long expiration;
 }

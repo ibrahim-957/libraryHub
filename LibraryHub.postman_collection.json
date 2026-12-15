@@ -69,6 +69,23 @@
               "type": "text/javascript"
             }
           }]
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{userBaseUrl}}/auth/logout", "host": ["{{userBaseUrl}}"], "path": ["auth", "logout"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "pm.test('Status 204', function () { pm.response.to.have.status(204); });",
+                "if (pm.response.code === 204) { pm.collectionVariables.set('accessToken', ''); }"
+              ],
+              "type": "text/javascript"
+            }
+          }]
         }
       ]
     },

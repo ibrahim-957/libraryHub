@@ -44,22 +44,19 @@ spring:
   data:
     redis:
       port: 6379
+      timeout: 1s
+      connect-timeout: 1s
 
   cache:
     type: redis
     redis:
       time-to-live: 600000
 
-jwt:
-  expiration: 86400000
-
 rabbitmq:
   exchange: library.events
   routing-key:
     borrow-created: borrow.created
     borrow-returned: borrow.returned
-  routing-key-deactivated: user.deactivated
-  queue-deactivated: book.user-deactivated.queue
 
 logging:
   file:

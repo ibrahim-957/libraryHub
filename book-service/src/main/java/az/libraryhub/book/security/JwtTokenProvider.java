@@ -20,36 +20,26 @@ public class JwtTokenProvider {
 
     private final JwtProperties jwtProperties;
 
-    public boolean validateToken(String token) {
+    public Claims verify(String token) {
         try {
-            Jwts.parser()
-                    .verifyWith(getSigningKey())
+            Claims claims = Jwts.parser()
+                    .verifyWith(signingKey())
                     .build()
-                    .parseSignedClaims(token);
-            return true;
+                    .parseSignedClaims(token)
+                    .getPayload();
+            if (claims.getId() == null || claims.getId().isBlank() || claims.getExpiration() == null
+                    || claims.getSubject() == null || claims.get(CLAIM_USER_ID, Long.class) == null
+                    || claims.get(CLAIM_ROLE, String.class) == null) {
+                return null;
+            }
+            return claims;
         } catch (JwtException | IllegalArgumentException ex) {
-            log.warn("Invalid JWT token: {}", ex.getClass().getSimpleName());
-            return false;
+            log.debug("Invalid JWT: {}", ex.getClass().getSimpleName());
+            return null;
         }
     }
 
-    public Long getUserId(String token) {
-        return getClaims(token).get(CLAIM_USER_ID, Long.class);
-    }
-
-    public String getRole(String token) {
-        return getClaims(token).get(CLAIM_ROLE, String.class);
-    }
-
-    private Claims getClaims(String token) {
-        return Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-    }
-
-    private SecretKey getSigningKey() {
+    private SecretKey signingKey() {
         byte[] keyBytes = jwtProperties.getSecret().getBytes(StandardCharsets.UTF_8);
         return Keys.hmacShaKeyFor(keyBytes);
     }

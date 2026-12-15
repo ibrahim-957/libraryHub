@@ -1,5 +1,7 @@
 package az.libraryhub.user.exception;
 
+import az.libraryhub.user.security.Revocations;
+
 import az.libraryhub.user.model.response.ErrorResponse;
 import az.libraryhub.user.model.response.FieldError;
 import org.springframework.http.HttpStatus;
@@ -57,6 +59,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ErrorResponse> handleAuthenticationException(AuthenticationException ex) {
         return buildResponse(HttpStatus.UNAUTHORIZED, ex.getMessage());
+    }
+
+    @ExceptionHandler(Revocations.Unavailable.class)
+    public ResponseEntity<ErrorResponse> handleRevocationFailure(Revocations.Unavailable ex) {
+        return buildResponse(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
     }
 
     @ExceptionHandler(Exception.class)

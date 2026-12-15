@@ -26,7 +26,7 @@ libraryHub/
 | user-service | 8081 | `users_db` (Postgres, port 5432) |
 | book-service | 8082 | `books_db` (Postgres, port 5433) |
 | RabbitMQ | 5672 (AMQP) / 15672 (management UI) | — |
-| Redis | 6379 | — (book-service only) |
+| Redis | 6379 | JWT revocation in both services and book caching |
 
 Both services use the servlet context path `/api` — every endpoint below is prefixed with it.
 
@@ -38,7 +38,6 @@ Both services use the servlet context path `/api` — every endpoint below is pr
 |---|---|---|---|
 | `borrow.created` | book-service | user-service | New borrow → written to `borrow_history` |
 | `borrow.returned` | book-service | user-service | Return → `borrow_history` status updated |
-| `user.deactivated` | user-service | book-service | Deactivated user's JWT is denylisted in Redis until natural expiry |
 
 ## 🛠️ Technology Stack
 
@@ -46,7 +45,7 @@ Both services use the servlet context path `/api` — every endpoint below is pr
 - **PostgreSQL** + **Spring Data JPA** + **Liquibase** (versioned migrations, one DB per service)
 - **Spring Security** + **JWT** (JJWT 0.12.x, HMAC, shared signing secret across both services)
 - **RabbitMQ** (Spring AMQP) for async events
-- **Redis** — response caching in `book-service` only
+- **Redis** — JWT revocation in both services and response caching in `book-service`
 - **Spring AOP** — method-level service-layer logging
 - **MapStruct** — entity/DTO mapping
 - **Lombok**
@@ -108,7 +107,7 @@ Enter the corresponding Vault database password at the prompt. For migrated data
 In RabbitMQ Management create the two users with the matching Vault broker passwords and no admin tags. For vhost / set configure, write and read permissions to the matching expression.
 
 - User service — `^(library\.events|user\.borrow\.queue(\.dl[qx])?)$`
-- Book service — `^(library\.events|book\.user-deactivated\.queue)$`
+- Book service — `^library\.events$`
 
 These accounts persist in the database and RabbitMQ named volumes. Updating KV alone does not update account passwords. Coordinate credential rotation and restart the affected service.
 
@@ -157,11 +156,14 @@ Authorization: Bearer <jwt_token>
 
 ### user-service — `http://localhost:8081/api`
 
-**Auth (public)**
+**Authentication**
 | Method | Path | Description |
 |---|---|---|
 | POST | `/auth/register` | Register a new user |
-| POST | `/auth/login` | Login, returns JWT |
+| POST | `/auth/login` | Public login, returns a one-hour JWT |
+| POST | `/auth/logout` | Bearer JWT required. Revokes only this token. Returns 204. |
+
+In Swagger, authorize with a fresh login token, call logout and clear the saved authorization. Postman clears the collection token on 204. Log in again after expiry or when upgrading from tokens without a `jti`. There is no refresh endpoint.
 
 **Users**
 | Method | Path | Auth | Description |
@@ -249,7 +251,9 @@ Each change is a versioned, individually-numbered `.sql` file, grouped by releas
 
 - Passwords are hashed with BCrypt.
 - JWTs are signed with HMAC using a secret shared by both services (required so `book-service` can verify tokens issued by `user-service`).
-- `book-service` has no local user store; it trusts the `userId`/`role` claims embedded in a validated JWT. A user deactivated via `DELETE /users/{id}` is denylisted after the RabbitMQ consumer writes the user ID to Redis. This check currently allows access if Redis is unavailable.
+- Both services check `auth:revoked:{jti}` in the same Redis database until JWT expiry. Deactivation updates PostgreSQL and writes `denylist:user:{id}` directly for one token lifetime. User Service also checks the account in PostgreSQL. RabbitMQ handles borrowing events only.
+- Revocation reads fail open on Redis errors. A signed, unexpired logged-out token can work again during an outage, and Book Service can accept deactivated accounts. Lost Redis data has the same risk until expiry. Writes that fail return 503. Retry logout or deactivation when Redis recovers. PostgreSQL and Redis writes are not atomic.
+- When resetting the local users database, account IDs may be reused. Rotate the shared JWT secret in Vault and restart both services to invalidate outstanding tokens. Old user denylist keys expire within one hour under the new configuration.
 
 ## 📁 Project Structure
 
