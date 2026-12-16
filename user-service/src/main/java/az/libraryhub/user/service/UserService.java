@@ -11,11 +11,11 @@ public interface UserService {
 
     UserResponse updateMyProfile(String username, UpdateProfileRequest request);
 
-    Page<BorrowHistoryResponse> getMyBorrows(String username, Pageable pageable);
+    Page<BorrowHistoryResponse> getMyBorrows(Long userId, Pageable pageable);
 
-    UserResponse getUserById(Long id);
+    UserResponse getById(Long id);
 
-    Page<UserResponse> getAllUsers(Pageable pageable);
+    Page<UserResponse> getAll(Pageable pageable);
 
-    void deactivateUser(Long id);
+    void deactivate(Long id);
 }

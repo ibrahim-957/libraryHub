@@ -4,6 +4,14 @@ server:
     context-path: /api
 
 spring:
+  task:
+    scheduling:
+      pool:
+        size: 2
+      thread-name-prefix: book-scheduler-
+      shutdown:
+        await-termination: true
+        await-termination-period: 20s
   profiles:
     default: local
   application:
@@ -45,6 +53,10 @@ spring:
     port: 5672
 
   data:
+    web:
+      pageable:
+        default-page-size: 10
+        max-page-size: 100
     redis:
       port: 6379
       timeout: 1s
@@ -53,13 +65,7 @@ spring:
   cache:
     type: redis
     redis:
-      time-to-live: 600000
-
-rabbitmq:
-  exchange: library.events
-  routing-key:
-    borrow-created: borrow.created
-    borrow-returned: borrow.returned
+      time-to-live: 10m
 
 logging:
   file:
@@ -77,3 +83,23 @@ logging:
     az.libraryhub.book: INFO
     org.springframework.amqp: INFO
     org.springframework.cache: INFO
+
+app:
+  messaging:
+    exchange: library.events
+    routing-keys:
+      borrowed: borrow.created
+      returned: borrow.returned
+  scheduling:
+    overdue:
+      cron: "0 0 * * * *"
+  borrowing:
+    duration-days: 14
+  outbox:
+    poll-delay: "${outbox.poll-ms:1s}"
+    cleanup-cron: "0 0 * * * *"
+    retention-days: 7
+    max-attempts: 5
+    batch-size: 20
+    confirmation-timeout: 5s
+    initial-retry-delay: 5s

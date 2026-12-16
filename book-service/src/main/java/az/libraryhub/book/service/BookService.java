@@ -1,7 +1,7 @@
 package az.libraryhub.book.service;
 
-import az.libraryhub.book.model.reqeust.CreateBookRequest;
-import az.libraryhub.book.model.reqeust.UpdateBookRequest;
+import az.libraryhub.book.model.request.CreateBookRequest;
+import az.libraryhub.book.model.request.UpdateBookRequest;
 import az.libraryhub.book.model.response.BookResponse;
 import az.libraryhub.book.model.response.common.PageResponse;
 import org.springframework.data.domain.Pageable;

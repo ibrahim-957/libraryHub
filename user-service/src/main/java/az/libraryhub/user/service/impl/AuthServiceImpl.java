@@ -11,10 +11,12 @@ import az.libraryhub.user.model.response.UserResponse;
 import az.libraryhub.user.repository.UserRepository;
 import az.libraryhub.user.security.CustomUserDetails;
 import az.libraryhub.user.security.JwtTokenProvider;
+import az.libraryhub.user.security.Revocations;
 import az.libraryhub.user.service.AuthService;
+import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,18 +27,17 @@ import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class AuthServiceImpl implements AuthService {
     private final UserRepository userRepository;
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider jwtTokenProvider;
+    private final Revocations revocations;
 
     @Override
     @Transactional
     public UserResponse register(RegisterRequest request) {
-        log.info("Register attempt");
         if (userRepository.existsByUsername(request.getUsername())) {
             throw new DuplicateUsernameException(request.getUsername());
         }
@@ -45,7 +46,7 @@ public class AuthServiceImpl implements AuthService {
             throw new DuplicateEmailException(request.getEmail());
         }
         var user = userMapper.toEntity(request);
-        user.setPassword(passwordEncoder.encode(user.getPassword()));
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setActive(true);
         user.setRole(Role.USER);
 
@@ -55,24 +56,26 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse login(LoginRequest request) {
-        log.info("Login attempt");
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
         );
 
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
 
-        userRepository.findByUsername(userDetails.getUsername())
-                .ifPresent(user -> {
-                    user.setLastLoginAt(LocalDateTime.now());
-                    userRepository.save(user);
-                });
+        if (userRepository.updateLastLoginAt(userDetails.getId(), LocalDateTime.now()) != 1) {
+            throw new BadCredentialsException("Account unavailable");
+        }
 
         String token = jwtTokenProvider.generateToken(userDetails);
         return AuthResponse.builder()
                 .accessToken(token)
                 .tokenType("Bearer")
-                .expiresIn(jwtTokenProvider.getExpirationMillis() / 1000)
+                .expiresIn(jwtTokenProvider.getExpirationSeconds())
                 .build();
+    }
+
+    @Override
+    public void logout(Claims claims) {
+        revocations.logout(claims);
     }
 }

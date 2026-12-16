@@ -1,25 +1,25 @@
 x-logging: &logging
-  profiles: [observability]
-  networks: [telemetry]
+  profiles: [ observability ]
+  networks: [ telemetry ]
   logging:
     driver: local
-    options: {max-size: "10m", max-file: "2"}
+    options: { max-size: "10m", max-file: "2" }
 
 services:
   observability-agent:
-    profiles: [vault-prepare]
+    profiles: [ vault-prepare ]
     image: hashicorp/vault:2.2.2
-    entrypoint: ["timeout", "45", "vault", "agent", "-config=/agent.hcl"]
+    entrypoint: [ "timeout", "45", "vault", "agent", "-config=/agent.hcl" ]
     volumes:
       - ./agent.hcl:/agent.hcl:ro
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ ALL ]
+    security_opt: [ "no-new-privileges:true" ]
 
   elasticsearch:
     <<: *logging
     image: elastic/elasticsearch:9.6.0
     mem_limit: 2g
-    ports: ["127.0.0.1:9200:9200"]
+    ports: [ "127.0.0.1:9200:9200" ]
     environment:
       discovery.type: single-node
       ES_JAVA_OPTS: "-Xms768m -Xmx768m -XX:ActiveProcessorCount=2"
@@ -40,7 +40,7 @@ services:
       - ./.runtime/elasticsearch.key:/usr/share/elasticsearch/config/node.key:ro
       - ./.runtime/elasticsearch.crt:/usr/share/elasticsearch/config/node.crt:ro
     healthcheck:
-      test: ["CMD-SHELL", "curl -s --cacert config/ca.crt -o /dev/null -w '%{http_code}' https://localhost:9200 | grep -q 401"]
+      test: [ "CMD-SHELL", "curl -s --cacert config/ca.crt -o /dev/null -w '%{http_code}' https://localhost:9200 | grep -q 401" ]
       interval: 10s
       retries: 15
       timeout: 5s
@@ -49,8 +49,8 @@ services:
     <<: *logging
     image: elastic/elasticsearch:9.6.0
     depends_on:
-      elasticsearch: {condition: service_healthy}
-    entrypoint: ["/bin/bash", "/setup.sh"]
+      elasticsearch: { condition: service_healthy }
+    entrypoint: [ "/bin/bash", "/setup.sh" ]
     volumes:
       - ./setup.sh:/setup.sh:ro
       - ./.runtime/ca.crt:/run/ca.crt:ro
@@ -63,12 +63,12 @@ services:
     <<: *logging
     image: elastic/kibana:9.6.0
     mem_limit: 1536m
-    ports: ["127.0.0.1:5601:5601"]
+    ports: [ "127.0.0.1:5601:5601" ]
     depends_on:
-      elastic-setup: {condition: service_completed_successfully}
+      elastic-setup: { condition: service_completed_successfully }
     environment:
       NODE_OPTIONS: "--max-old-space-size=896"
-    entrypoint: ["/bin/bash","-ec"]
+    entrypoint: [ "/bin/bash","-ec" ]
     command:
       - |
         export KIBANA_PASSWORD=$$(cat /run/kibana)
@@ -87,7 +87,7 @@ services:
       - ./.runtime/kibana.crt:/run/kibana.crt:ro
       - ./.runtime/kibana.key:/run/kibana.key:ro
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS --cacert /run/ca.crt https://localhost:5601/api/status >/dev/null"]
+      test: [ "CMD-SHELL", "curl -fsS --cacert /run/ca.crt https://localhost:5601/api/status >/dev/null" ]
       interval: 10s
       retries: 20
       timeout: 5s
@@ -96,8 +96,8 @@ services:
     <<: *logging
     image: elastic/elasticsearch:9.6.0
     depends_on:
-      kibana: {condition: service_healthy}
-    entrypoint: ["/bin/bash", "/dashboard.sh"]
+      kibana: { condition: service_healthy }
+    entrypoint: [ "/bin/bash", "/dashboard.sh" ]
     volumes:
       - ./dashboard.sh:/dashboard.sh:ro
       - ./dashboard.json:/dashboard.json:ro
@@ -112,8 +112,8 @@ services:
     environment:
       LS_JAVA_OPTS: "-Xms512m -Xmx512m -XX:ActiveProcessorCount=2"
     depends_on:
-      elastic-setup: {condition: service_completed_successfully}
-    entrypoint: ["/bin/bash","-ec"]
+      elastic-setup: { condition: service_completed_successfully }
+    entrypoint: [ "/bin/bash","-ec" ]
     command:
       - |
         export WRITER_PASSWORD=$$(cat /run/writer)
@@ -131,8 +131,8 @@ services:
     <<: *logging
     image: elastic/filebeat:9.6.0
     mem_limit: 256m
-    depends_on: [logstash]
-    command: ["filebeat", "-e", "--strict.perms=false"]
+    depends_on: [ logstash ]
+    command: [ "filebeat", "-e", "--strict.perms=false" ]
     volumes:
       - beat-data:/usr/share/filebeat/data
       - ./filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
@@ -144,7 +144,7 @@ services:
       - ../../logs:/logs/ide:ro
 
 networks:
-  telemetry: {}
+  telemetry: { }
 volumes:
   es-data:
   kibana-data:

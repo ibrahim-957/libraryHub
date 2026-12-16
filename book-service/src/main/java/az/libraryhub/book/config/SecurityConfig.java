@@ -1,6 +1,7 @@
 package az.libraryhub.book.config;
 
 import az.libraryhub.book.security.JwtAuthFilter;
+import az.libraryhub.book.security.SecurityErrorHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,6 +19,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @EnableMethodSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
+    private final SecurityErrorHandler securityErrors;
     private final JwtAuthFilter jwtAuthFilter;
 
     @Bean
@@ -43,7 +45,8 @@ public class SecurityConfig {
 
                         .anyRequest().authenticated()
                 )
-                .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, error) -> response.setStatus(401)))
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(securityErrors)
+                        .accessDeniedHandler(securityErrors))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

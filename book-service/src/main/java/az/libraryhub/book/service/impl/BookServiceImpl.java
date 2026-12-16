@@ -7,8 +7,8 @@ import az.libraryhub.book.exception.InvalidBookInventoryException;
 import az.libraryhub.book.exception.NotFoundException;
 import az.libraryhub.book.mapper.BookMapper;
 import az.libraryhub.book.model.enums.BorrowStatus;
-import az.libraryhub.book.model.reqeust.CreateBookRequest;
-import az.libraryhub.book.model.reqeust.UpdateBookRequest;
+import az.libraryhub.book.model.request.CreateBookRequest;
+import az.libraryhub.book.model.request.UpdateBookRequest;
 import az.libraryhub.book.model.response.BookResponse;
 import az.libraryhub.book.model.response.common.PageResponse;
 import az.libraryhub.book.repository.BookRepository;
@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 @Service
+@Transactional(readOnly = true)
 @RequiredArgsConstructor
 @Slf4j
 public class BookServiceImpl implements BookService {
@@ -89,12 +90,7 @@ public class BookServiceImpl implements BookService {
 
         Integer total = request.getTotalCopies();
         if (total != null) {
-            long outstanding = outstandingLoans(id);
-            if (total < outstanding) {
-                throw new InvalidBookInventoryException(total, outstanding);
-            }
-            book.setTotalCopies(total);
-            book.setAvailableCopies(Math.toIntExact(total - outstanding));
+            book.changeTotalCopies(total, outstandingLoans(id));
         }
 
         if (request.getCategoryId() != null &&
@@ -104,7 +100,7 @@ public class BookServiceImpl implements BookService {
         }
 
         bookMapper.updateBookFromRequest(request, book);
-        return bookMapper.toResponse(bookRepository.save(book));
+        return bookMapper.toResponse(book);
     }
 
     @Override
@@ -117,7 +113,6 @@ public class BookServiceImpl implements BookService {
             throw new InvalidBookInventoryException(outstanding);
         }
         book.setActive(false);
-        bookRepository.save(book);
     }
 
     private Book lockActiveBook(Long id) {

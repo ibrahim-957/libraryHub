@@ -1,25 +1,23 @@
 package az.libraryhub.user.controller;
 
 import az.libraryhub.user.model.request.UpdateProfileRequest;
-import az.libraryhub.user.model.response.ApiResponse;
 import az.libraryhub.user.model.response.BorrowHistoryResponse;
-import az.libraryhub.user.model.response.PageResponse;
 import az.libraryhub.user.model.response.UserResponse;
+import az.libraryhub.user.model.response.common.ApiResponse;
+import az.libraryhub.user.model.response.common.PageResponse;
+import az.libraryhub.user.security.CustomUserDetails;
 import az.libraryhub.user.service.UserService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/users")
@@ -44,27 +42,27 @@ public class UserController {
 
     @GetMapping("/me/borrows")
     public ResponseEntity<ApiResponse<PageResponse<BorrowHistoryResponse>>> getMyBorrows(
-            @AuthenticationPrincipal UserDetails userDetails,
-            @PageableDefault(sort = "borrowedAt") Pageable pageable) {
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @ParameterObject @PageableDefault(sort = "borrowedAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(ApiResponse.success(
-                PageResponse.of(userService.getMyBorrows(userDetails.getUsername(), pageable))));
+                PageResponse.of(userService.getMyBorrows(userDetails.getId(), PageSort.HISTORY.apply(pageable)))));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<UserResponse>> getUserById(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.success(userService.getUserById(id)));
+    public ResponseEntity<ApiResponse<UserResponse>> getUserById(@PathVariable @Positive(message = "ID must be positive.") Long id) {
+        return ResponseEntity.ok(ApiResponse.success(userService.getById(id)));
     }
 
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<UserResponse>>> getAllUsers(
-            @PageableDefault(size = 20, sort = "createdAt") Pageable pageable) {
+            @ParameterObject @PageableDefault(sort = "username", direction = Sort.Direction.ASC) Pageable pageable) {
         return ResponseEntity.ok(ApiResponse.success(
-                PageResponse.of(userService.getAllUsers(pageable))));
+                PageResponse.of(userService.getAll(PageSort.USERS.apply(pageable)))));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<ApiResponse<Void>> deactivateUser(@PathVariable Long id) {
-        userService.deactivateUser(id);
+    public ResponseEntity<ApiResponse<Void>> deactivateUser(@PathVariable @Positive(message = "ID must be positive.") Long id) {
+        userService.deactivate(id);
         return ResponseEntity.ok(ApiResponse.success(null, "User has been deactivated"));
     }
 }

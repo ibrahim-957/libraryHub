@@ -26,6 +26,7 @@ put _index_template/libraryhub <<'JSON'
  "@timestamp":{"type":"date"},"service":{"properties":{"name":{"type":"keyword"}}},
  "log":{"properties":{"level":{"type":"keyword"}}},"message":{"type":"match_only_text"},
  "correlation_id":{"type":"keyword"},"operation":{"type":"keyword"},"duration_ms":{"type":"long"},
+ "outcome":{"type":"keyword"},"error_type":{"type":"keyword"},"error_location":{"type":"keyword"},"event_id":{"type":"keyword"},"event_type":{"type":"keyword"},"retry_attempt":{"type":"integer"},"affected_count":{"type":"long"},
  "status_code":{"type":"integer"},"route":{"type":"keyword"},"method":{"type":"keyword"}
  }}}}
 JSON
@@ -35,3 +36,8 @@ case "$status" in
   200) ;;
   *) exit 1 ;;
 esac
+
+# Apply new diagnostic fields to existing indices as well as future rollovers.
+put libraryhub-logs/_mapping <<'JSON'
+{"properties":{"outcome":{"type":"keyword"},"error_type":{"type":"keyword"},"error_location":{"type":"keyword"},"event_id":{"type":"keyword"},"event_type":{"type":"keyword"},"retry_attempt":{"type":"integer"},"affected_count":{"type":"long"}}}
+JSON

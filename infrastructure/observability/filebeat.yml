@@ -1,15 +1,15 @@
 filebeat.inputs:
   - type: filestream
     id: libraryhub-ecs
-    include_lines: ['"operation"']
-    paths: ["/logs/*/*.json", "/logs/*/*.json.*"]
+    include_lines: [ '"operation"' ]
+    paths: [ "/logs/*/*.json", "/logs/*/*.json.*" ]
     prospector.scanner.fingerprint.length: 128
     prospector.scanner.check_interval: 2s
 queue.disk:
   max_size: 256MB
 output.logstash:
-  hosts: ["logstash:5044"]
-  ssl.certificate_authorities: ["/run/ca.crt"]
+  hosts: [ "logstash:5044" ]
+  ssl.certificate_authorities: [ "/run/ca.crt" ]
   ssl.certificate: /run/filebeat.crt
   ssl.key: /run/filebeat.key
 logging.metrics.enabled: false

@@ -1,7 +1,7 @@
 package az.libraryhub.user.config;
 
 import az.libraryhub.user.security.JwtAuthFilter;
-import jakarta.servlet.http.HttpServletResponse;
+import az.libraryhub.user.security.SecurityErrorHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,12 +20,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
-import java.time.LocalDateTime;
-
 @Configuration
 @EnableWebSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
+    private final SecurityErrorHandler securityErrors;
     private final JwtAuthFilter jwtAuthFilter;
     private final UserDetailsService userDetailsService;
 
@@ -43,16 +42,8 @@ public class SecurityConfig {
                         .requestMatchers("/users/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
-                .exceptionHandling(ex ->
-                        ex.authenticationEntryPoint((request, response, error) -> response.setStatus(401))
-                          .accessDeniedHandler((request,
-                                                response,
-                                                accessDeniedException) -> {
-                            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                            response.setContentType("application/json");
-                            response.getWriter().write(String.format(
-                                    "{\"status\":403,\"message\":\"Access denied\",\"timestamp\":\"%s\"}", LocalDateTime.now()));
-                        }))
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(securityErrors)
+                        .accessDeniedHandler(securityErrors))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

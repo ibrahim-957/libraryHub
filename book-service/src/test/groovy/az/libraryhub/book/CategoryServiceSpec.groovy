@@ -1,11 +1,12 @@
 package az.libraryhub.book
 
 import az.libraryhub.book.entity.Category
+import az.libraryhub.book.exception.CategoryInUseException
 import az.libraryhub.book.exception.DuplicateException
 import az.libraryhub.book.exception.NotFoundException
 import az.libraryhub.book.mapper.CategoryMapper
-import az.libraryhub.book.model.reqeust.CreateCategoryRequest
-import az.libraryhub.book.model.reqeust.UpdateCategoryRequest
+import az.libraryhub.book.model.request.CreateCategoryRequest
+import az.libraryhub.book.model.request.UpdateCategoryRequest
 import az.libraryhub.book.model.response.CategoryResponse
 import az.libraryhub.book.repository.BookRepository
 import az.libraryhub.book.repository.CategoryRepository
@@ -70,7 +71,6 @@ class CategoryServiceSpec extends Specification {
 
         categoryRepository.findById(1L) >> Optional.of(existing)
         categoryRepository.existsByName("New") >> false
-        categoryRepository.save(existing) >> existing
         categoryMapper.toResponse(existing) >> response
 
         when:
@@ -109,7 +109,7 @@ class CategoryServiceSpec extends Specification {
         1 * categoryRepository.delete(existing)
     }
 
-    def "should throw DuplicateException when deleting category with assigned books"() {
+    def "should throw CategoryInUseException when deleting category with assigned books"() {
         given:
         def existing = Category.builder().id(1L).name("Fiction").build()
         categoryRepository.findById(1L) >> Optional.of(existing)
@@ -119,7 +119,7 @@ class CategoryServiceSpec extends Specification {
         categoryService.delete(1L)
 
         then:
-        thrown(DuplicateException)
+        thrown(CategoryInUseException)
         0 * categoryRepository.delete(_)
     }
 }

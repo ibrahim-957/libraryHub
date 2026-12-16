@@ -8,8 +8,8 @@ import az.libraryhub.book.exception.InvalidBookInventoryException
 import az.libraryhub.book.exception.NotFoundException
 import az.libraryhub.book.mapper.BookMapper
 import az.libraryhub.book.model.enums.BorrowStatus
-import az.libraryhub.book.model.reqeust.CreateBookRequest
-import az.libraryhub.book.model.reqeust.UpdateBookRequest
+import az.libraryhub.book.model.request.CreateBookRequest
+import az.libraryhub.book.model.request.UpdateBookRequest
 import az.libraryhub.book.model.response.BookResponse
 import az.libraryhub.book.repository.BookRepository
 import az.libraryhub.book.repository.BorrowRepository
@@ -86,7 +86,7 @@ class BookServiceSpec extends Specification {
 
     def "setting total to #total recalculates availability from actual loans"() {
         given:
-        def existing = new Book(id: 1L, totalCopies: 10, availableCopies: 1)
+        def existing = Book.builder().id(1L).totalCopies(10).availableCopies(1).build()
         bookRepository.findByIdForUpdate(1L) >> Optional.of(existing)
 
         when:
@@ -94,7 +94,7 @@ class BookServiceSpec extends Specification {
 
         then:
         1 * borrowRepository.countByBookIdAndStatusIn(1L, [BorrowStatus.BORROWED, BorrowStatus.OVERDUE]) >> 7L
-        1 * bookRepository.save(existing) >> existing
+        0 * bookRepository.save(_)
         existing.totalCopies == total
         existing.availableCopies == available
 
@@ -108,7 +108,7 @@ class BookServiceSpec extends Specification {
 
     def "too few copies produces a conflict without changing the book"() {
         given:
-        def existing = new Book(id: 1L, totalCopies: 10, availableCopies: 3)
+        def existing = Book.builder().id(1L).totalCopies(10).availableCopies(3).build()
         bookRepository.findByIdForUpdate(1L) >> Optional.of(existing)
         borrowRepository.countByBookIdAndStatusIn(1L, _) >> 7L
 
@@ -126,7 +126,7 @@ class BookServiceSpec extends Specification {
 
     def "editing metadata skips the loan count"() {
         given:
-        def existing = new Book(id: 1L, totalCopies: 10, availableCopies: 3)
+        def existing = Book.builder().id(1L).totalCopies(10).availableCopies(3).build()
         bookRepository.findByIdForUpdate(1L) >> Optional.of(existing)
 
         when:
@@ -165,6 +165,7 @@ class BookServiceSpec extends Specification {
         bookService.delete(1L)
 
         then:
-        1 * bookRepository.save({ Book b -> !b.active })
+        !existing.active
+        0 * bookRepository.save(_)
     }
 }

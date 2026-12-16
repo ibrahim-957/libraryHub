@@ -15,7 +15,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.time.LocalDateTime;
 
 @Component
 @RequiredArgsConstructor
@@ -24,6 +23,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final Revocations revocations;
+    private final SecurityErrorHandler securityErrors;
     private final JwtTokenProvider jwtTokenProvider;
     private final CustomUserDetailsService userDetailsService;
 
@@ -55,7 +55,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             }
             request.setAttribute("verifiedJwt", claims);
             if (!userDetails.isEnabled()) {
-                writeForbidden(response, "Account is deactivated");
+                securityErrors.forbidden(response, "Account is deactivated");
                 return;
             }
 
@@ -72,15 +72,6 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
-    }
-
-    private void writeForbidden(HttpServletResponse response, String message) throws IOException {
-        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-        response.setContentType("application/json");
-        response.getWriter().write(String.format(
-                "{\"status\":403,\"message\":\"%s\",\"timestamp\":\"%s\"}",
-                message, LocalDateTime.now()
-        ));
     }
 
     private String resolveToken(HttpServletRequest request) {

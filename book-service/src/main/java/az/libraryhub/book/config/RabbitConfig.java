@@ -1,20 +1,20 @@
 package az.libraryhub.book.config;
 
+import az.libraryhub.book.config.properties.MessagingProperties;
 import az.libraryhub.book.logging.Correlation;
 import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class RabbitConfig {
     @Bean
-    public TopicExchange libraryEventsExchange(@Value("${rabbitmq.exchange}") String exchange) {
-        return new TopicExchange(exchange, true, false);
+    public TopicExchange libraryEventsExchange(MessagingProperties messaging) {
+        return new TopicExchange(messaging.exchange(), true, false);
     }
 
     @Bean

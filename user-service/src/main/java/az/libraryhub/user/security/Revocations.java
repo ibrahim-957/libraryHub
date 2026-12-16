@@ -1,5 +1,6 @@
 package az.libraryhub.user.security;
 
+import az.libraryhub.user.config.properties.JwtProperties;
 import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,7 +23,9 @@ public class Revocations {
         try {
             return Boolean.TRUE.equals(redis.hasKey(TOKEN + id));
         } catch (DataAccessException ex) {
-            log.warn("Redis revocation lookup failed, allowing verified JWT: {}", ex.getClass().getSimpleName());
+            log.atWarn().addKeyValue("operation", "redis.denylist.failure")
+                    .addKeyValue("error_type", ex.getClass().getSimpleName())
+                    .log("Redis lookup failed, allowing verified JWT");
             return false;
         }
     }
@@ -35,13 +38,16 @@ public class Revocations {
     }
 
     public void deactivate(Long userId) {
-        write("denylist:user:" + userId, Duration.ofMillis(jwt.getExpiration()));
+        write("denylist:user:" + userId, jwt.expiration());
     }
 
     private void write(String key, Duration ttl) {
         try {
             redis.opsForValue().set(key, "1", ttl);
         } catch (DataAccessException ex) {
+            log.atError().addKeyValue("operation", "redis.revocation.failure")
+                    .addKeyValue("error_type", ex.getClass().getSimpleName())
+                    .log("Redis revocation write failed");
             throw new Unavailable(ex);
         }
     }

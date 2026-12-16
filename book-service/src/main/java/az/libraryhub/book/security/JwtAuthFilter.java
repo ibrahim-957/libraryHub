@@ -2,14 +2,14 @@ package az.libraryhub.book.security;
 
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
-import org.springframework.dao.DataAccessException;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.jspecify.annotations.NonNull;
+import org.springframework.dao.DataAccessException;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -18,13 +18,13 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class JwtAuthFilter extends OncePerRequestFilter {
+    private final SecurityErrorHandler securityErrors;
     private final JwtTokenProvider jwtTokenProvider;
     private final StringRedisTemplate stringRedisTemplate;
 
@@ -44,7 +44,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 return;
             }
             if (denial == HttpServletResponse.SC_FORBIDDEN) {
-                writeForbidden(response, "Account is deactivated");
+                securityErrors.forbidden(response, "Account is deactivated");
                 return;
             }
             String role = claims.get("role", String.class);
@@ -57,7 +57,6 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     );
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
-            log.debug("JWT authenticated: userId={}, role={}", userId, role);
         }
         filterChain.doFilter(request, response);
     }
@@ -73,17 +72,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 return HttpServletResponse.SC_FORBIDDEN;
             }
         } catch (DataAccessException ex) {
-            log.warn("Redis unavailable during denylist check, failing open: {}", ex.getClass().getSimpleName());
+            log.atWarn().addKeyValue("operation", "redis.denylist.failure")
+                    .addKeyValue("error_type", ex.getClass().getSimpleName())
+                    .log("Redis lookup failed, allowing verified JWT");
         }
         return 0;
-    }
-
-    private void writeForbidden(HttpServletResponse response, String message) throws IOException {
-        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-        response.setContentType("application/json");
-        response.getWriter().write(String.format(
-                "{\"status\":403,\"message\":\"%s\",\"timestamp\":\"%s\"}",
-                message, LocalDateTime.now()));
     }
 
     private String resolveToken(HttpServletRequest request) {

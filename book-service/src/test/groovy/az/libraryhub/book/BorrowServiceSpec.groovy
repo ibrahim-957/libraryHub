@@ -1,5 +1,6 @@
 package az.libraryhub.book
 
+import az.libraryhub.book.config.properties.BorrowingProperties
 import az.libraryhub.book.entity.Book
 import az.libraryhub.book.entity.Borrow
 import az.libraryhub.book.exception.AlreadyBorrowedException
@@ -7,13 +8,12 @@ import az.libraryhub.book.exception.NoCopiesAvailableException
 import az.libraryhub.book.exception.NotFoundException
 import az.libraryhub.book.mapper.BorrowMapper
 import az.libraryhub.book.messaging.BorrowEventProducer
-import az.libraryhub.book.messaging.dto.BorrowEvent
 import az.libraryhub.book.model.enums.BorrowStatus
-import az.libraryhub.book.model.reqeust.BorrowRequest
-import az.libraryhub.book.model.response.BorrowResponse
+import az.libraryhub.book.model.request.BorrowRequest
 import az.libraryhub.book.repository.BookRepository
 import az.libraryhub.book.repository.BorrowRepository
 import az.libraryhub.book.service.impl.BorrowServiceImpl
+import org.mapstruct.factory.Mappers
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.context.SecurityContextHolder
 import spock.lang.Specification
@@ -22,12 +22,12 @@ import spock.lang.Subject
 class BorrowServiceSpec extends Specification {
     BorrowRepository borrowRepository = Mock()
     BookRepository bookRepository = Mock()
-    BorrowMapper borrowMapper = Mock()
+    BorrowMapper borrowMapper = Mappers.getMapper(BorrowMapper)
     BorrowEventProducer eventProducer = Mock()
 
     @Subject
     BorrowServiceImpl borrowService = new BorrowServiceImpl(
-            borrowRepository, bookRepository, borrowMapper, eventProducer
+            borrowRepository, bookRepository, borrowMapper, eventProducer, new BorrowingProperties(14)
     )
 
     def setup() {
@@ -47,21 +47,19 @@ class BorrowServiceSpec extends Specification {
                 .build()
         def savedBorrow = Borrow.builder().id(10L).book(book).userId(1L)
                 .status(BorrowStatus.BORROWED).build()
-        def expectedResponse = BorrowResponse.builder().id(10L).bookId(5L).build()
 
         and: "no active borrow exists for this user/book"
         bookRepository.findByIdForUpdate(5L) >> Optional.of(book)
         borrowRepository.existsByBookIdAndUserIdAndStatusIn(5L, 1L, _) >> false
         borrowRepository.save(_ as Borrow) >> savedBorrow
-        borrowMapper.toResponse(savedBorrow) >> expectedResponse
 
         when: "borrowBook is called"
         def result = borrowService.borrowBook(request)
 
         then: "available copies is decremented and event is published"
         book.getAvailableCopies() == 2
-        1 * bookRepository.save(book)
-        1 * eventProducer.enqueue(_ as BorrowEvent)
+        0 * bookRepository.save(_)
+        1 * eventProducer.enqueue({ it.eventType == 'BORROWED' && it.bookId == 5L && it.borrowId == 10L })
         result.id == 10L
     }
 
@@ -76,6 +74,7 @@ class BorrowServiceSpec extends Specification {
 
         then: "an exception is thrown and nothing is saved"
         thrown(NoCopiesAvailableException)
+        0 * borrowRepository.existsByBookIdAndUserIdAndStatusIn(_, _, _)
         0 * borrowRepository.save(_)
         0 * eventProducer.enqueue(_)
     }
@@ -110,24 +109,24 @@ class BorrowServiceSpec extends Specification {
 
     def "should return book successfully and increment available copies"() {
         given: "an active borrow owned by the current user"
-        def book = Book.builder().id(5L).title("Clean Code").availableCopies(1).build()
+        def book = Book.builder().id(5L).title("Clean Code").availableCopies(1).totalCopies(2).build()
         def borrow = Borrow.builder().id(10L).book(book).userId(1L)
                 .status(BorrowStatus.BORROWED).build()
-        def expectedResponse = BorrowResponse.builder().id(10L).status(BorrowStatus.RETURNED).build()
 
         borrowRepository.findOwnedForUpdate(10L, 1L) >> Optional.of(borrow)
         bookRepository.findByIdForUpdate(5L) >> Optional.of(book)
         borrowRepository.save(_ as Borrow) >> borrow
-        borrowMapper.toResponse(borrow) >> expectedResponse
 
         when: "returnBook is called"
         def result = borrowService.returnBook(10L)
 
         then: "status is RETURNED and copies incremented"
         borrow.getStatus() == BorrowStatus.RETURNED
+        0 * borrowRepository.save(_)
+        0 * bookRepository.save(_)
         borrow.returnedBy == 1L
         book.getAvailableCopies() == 2
-        1 * eventProducer.enqueue(_ as BorrowEvent)
+        1 * eventProducer.enqueue({ it.eventType == 'RETURNED' && it.timestamp == borrow.returnedAt })
         result.status == BorrowStatus.RETURNED
     }
 
@@ -135,10 +134,9 @@ class BorrowServiceSpec extends Specification {
         given:
         SecurityContextHolder.context.authentication = new UsernamePasswordAuthenticationToken(
                 99L, null, org.springframework.security.core.authority.AuthorityUtils.createAuthorityList('ROLE_ADMIN'))
-        def book = new Book(id: 5L, availableCopies: 0, totalCopies: 1)
+        def book = Book.builder().id(5L).availableCopies(0).totalCopies(1).build()
         def loan = new Borrow(id: 10L, userId: 1L, book: book, status: status)
         bookRepository.findByIdForUpdate(5L) >> Optional.of(book)
-        borrowRepository.save(loan) >> loan
 
         when:
         borrowService.returnBook(10L)
@@ -157,15 +155,13 @@ class BorrowServiceSpec extends Specification {
     def "a retry returns the saved record without another inventory change or event"() {
         given:
         def borrow = new Borrow(id: 10L, userId: 1L, status: BorrowStatus.RETURNED)
-        def saved = new BorrowResponse(id: 10L, status: BorrowStatus.RETURNED)
         borrowRepository.findOwnedForUpdate(10L, 1L) >> Optional.of(borrow)
-        borrowMapper.toResponse(borrow) >> saved
 
         when:
         def response = borrowService.returnBook(10L)
 
         then:
-        response == saved
+        response.id == 10L && response.status == BorrowStatus.RETURNED
         0 * borrowRepository.save(_)
         0 * bookRepository._
         0 * eventProducer._

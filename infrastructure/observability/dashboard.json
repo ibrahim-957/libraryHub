@@ -1,6 +1,6 @@
 {
   "title": "LibraryHub • Service activity",
-  "description": "Request latency, failures and event delivery across both services.",
+  "description": "HTTP traffic, message delivery, Redis failures, scheduler activity and exceptions.",
   "panels": [
     {
       "type": "vis",
@@ -124,11 +124,91 @@
           {
             "data_source": {
               "type": "esql",
-              "query": "FROM libraryhub-logs | KEEP @timestamp, service.name, correlation_id, operation, route, status_code, duration_ms | SORT @timestamp DESC | LIMIT 200"
+              "query": "FROM libraryhub-logs | KEEP @timestamp, service.name, correlation_id, operation, outcome, event_id, event_type, route, status_code, duration_ms | SORT @timestamp DESC | LIMIT 200"
             }
           }
         ],
         "title": "Request and message timeline"
+      }
+    },
+    {
+      "type": "discover_session",
+      "grid": {
+        "x": 0,
+        "y": 46,
+        "w": 48,
+        "h": 13
+      },
+      "config": {
+        "tabs": [
+          {
+            "data_source": {
+              "type": "esql",
+              "query": "FROM libraryhub-logs | WHERE operation IN (\"outbox.failed\", \"outbox.retry\") | SORT @timestamp DESC | KEEP @timestamp, operation, event_id, event_type, retry_attempt, error_type, correlation_id | LIMIT 100"
+            }
+          }
+        ],
+        "title": "Outbox failures and retries"
+      }
+    },
+    {
+      "type": "discover_session",
+      "grid": {
+        "x": 0,
+        "y": 59,
+        "w": 48,
+        "h": 13
+      },
+      "config": {
+        "tabs": [
+          {
+            "data_source": {
+              "type": "esql",
+              "query": "FROM libraryhub-logs | WHERE operation LIKE \"redis.*.failure\" | SORT @timestamp DESC | KEEP @timestamp, service.name, operation, error_type, correlation_id | LIMIT 100"
+            }
+          }
+        ],
+        "title": "Redis failures"
+      }
+    },
+    {
+      "type": "discover_session",
+      "grid": {
+        "x": 0,
+        "y": 72,
+        "w": 48,
+        "h": 13
+      },
+      "config": {
+        "tabs": [
+          {
+            "data_source": {
+              "type": "esql",
+              "query": "FROM libraryhub-logs | WHERE operation LIKE \"scheduler.*\" | SORT @timestamp DESC | KEEP @timestamp, service.name, operation, affected_count, duration_ms, error_type, correlation_id | LIMIT 100"
+            }
+          }
+        ],
+        "title": "Scheduler activity"
+      }
+    },
+    {
+      "type": "discover_session",
+      "grid": {
+        "x": 0,
+        "y": 85,
+        "w": 48,
+        "h": 13
+      },
+      "config": {
+        "tabs": [
+          {
+            "data_source": {
+              "type": "esql",
+              "query": "FROM libraryhub-logs | WHERE error_type IS NOT NULL | STATS occurrences = COUNT(*) BY service.name, error_type, operation | SORT occurrences DESC"
+            }
+          }
+        ],
+        "title": "Exceptions by type"
       }
     }
   ]

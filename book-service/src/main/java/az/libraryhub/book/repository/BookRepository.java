@@ -21,7 +21,7 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     boolean existsByCategoryId(Long categoryId);
 
     @Query("SELECT b FROM Book b " +
-            "JOIN FETCH b.category c " +
+            "JOIN FETCH b.category " +
             "WHERE b.active = true AND (LOWER(b.title) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
             "OR LOWER(b.author) LIKE LOWER(CONCAT('%', :keyword, '%')))")
     Page<Book> searchByKeyword(@Param("keyword") String keyword, Pageable pageable);
@@ -31,9 +31,9 @@ public interface BookRepository extends JpaRepository<Book, Long> {
             "WHERE b.active = true AND b.id = :id")
     Optional<Book> findByIdForUpdate(@Param("id") Long id);
 
-    @Query("SELECT b FROM Book b " +
-            "JOIN FETCH b.category c " +
-            "WHERE b.active = true AND c.id = :categoryId")
+    @Query(value = "SELECT b FROM Book b JOIN FETCH b.category " +
+            "WHERE b.active = true AND b.category.id = :categoryId",
+            countQuery = "SELECT COUNT(b) FROM Book b WHERE b.active = true AND b.category.id = :categoryId")
     Page<Book> findByCategoryId(Long categoryId, Pageable pageable);
 
     @EntityGraph(attributePaths = {"category"})

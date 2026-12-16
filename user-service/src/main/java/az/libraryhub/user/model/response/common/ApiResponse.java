@@ -1,4 +1,4 @@
-package az.libraryhub.user.model.response;
+package az.libraryhub.user.model.response.common;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Builder;

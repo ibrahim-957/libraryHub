@@ -1,11 +1,12 @@
 package az.libraryhub.book.service.impl;
 
 import az.libraryhub.book.entity.Category;
+import az.libraryhub.book.exception.CategoryInUseException;
 import az.libraryhub.book.exception.DuplicateException;
 import az.libraryhub.book.exception.NotFoundException;
 import az.libraryhub.book.mapper.CategoryMapper;
-import az.libraryhub.book.model.reqeust.CreateCategoryRequest;
-import az.libraryhub.book.model.reqeust.UpdateCategoryRequest;
+import az.libraryhub.book.model.request.CreateCategoryRequest;
+import az.libraryhub.book.model.request.UpdateCategoryRequest;
 import az.libraryhub.book.model.response.CategoryResponse;
 import az.libraryhub.book.repository.BookRepository;
 import az.libraryhub.book.repository.CategoryRepository;
@@ -21,6 +22,7 @@ import java.util.List;
 @Slf4j
 @RequiredArgsConstructor
 @Service
+@Transactional(readOnly = true)
 public class CategoryServiceImpl implements CategoryService {
     private final CategoryRepository categoryRepository;
     private final BookRepository bookRepository;
@@ -30,7 +32,7 @@ public class CategoryServiceImpl implements CategoryService {
     @Transactional
     public CategoryResponse create(CreateCategoryRequest request) {
         if (categoryRepository.existsByName(request.getName())) {
-            throw new DuplicateException("Category with name " + request.getName() + " already exists");
+            throw new DuplicateException("Category name already exists.");
         }
         Category category = categoryMapper.toEntity(request);
         return categoryMapper.toResponse(categoryRepository.save(category));
@@ -58,11 +60,11 @@ public class CategoryServiceImpl implements CategoryService {
                 && !category.getName().equalsIgnoreCase(request.getName());
 
         if (nameChanged && categoryRepository.existsByName(request.getName())) {
-            throw new DuplicateException("Category with name " + request.getName() + " already exists");
+            throw new DuplicateException("Category name already exists.");
         }
 
         categoryMapper.updateCategoryFromRequest(request, category);
-        return categoryMapper.toResponse(categoryRepository.save(category));
+        return categoryMapper.toResponse(category);
     }
 
     @Override
@@ -70,7 +72,7 @@ public class CategoryServiceImpl implements CategoryService {
     public void delete(Long id) {
         Category category = findOrThrow(id);
         if (bookRepository.existsByCategoryId(id)) {
-            throw new DuplicateException("Cannot delete category with id " + id + ": book are still assigned to it");
+            throw new CategoryInUseException();
         }
         categoryRepository.delete(category);
     }

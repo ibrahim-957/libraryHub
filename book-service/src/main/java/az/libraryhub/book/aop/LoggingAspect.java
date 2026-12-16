@@ -14,6 +14,9 @@ import java.util.concurrent.TimeUnit;
 public class LoggingAspect {
     @Around("execution(public * az.libraryhub.book.service..*(..))")
     public Object measure(ProceedingJoinPoint call) throws Throwable {
+        if (!log.isDebugEnabled()) {
+            return call.proceed();
+        }
         long start = System.nanoTime();
         boolean success = false;
         try {
@@ -21,10 +24,12 @@ public class LoggingAspect {
             success = true;
             return result;
         } finally {
-            var event = success ? log.atInfo() : log.atWarn();
-            event.addKeyValue("operation", call.getSignature().toShortString())
+            String operation = call.getSignature().getDeclaringType().getSimpleName() + "." + call.getSignature().getName();
+            String outcome = success ? "completed" : "failed";
+            log.atDebug().addKeyValue("operation", operation)
+                    .addKeyValue("outcome", outcome)
                     .addKeyValue("duration_ms", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start))
-                    .log(success ? "Service call completed" : "Service call failed");
+                    .log("Action.{} {}", operation, outcome);
         }
     }
 }

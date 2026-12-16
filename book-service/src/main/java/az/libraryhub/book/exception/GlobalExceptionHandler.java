@@ -3,85 +3,116 @@ package az.libraryhub.book.exception;
 import az.libraryhub.book.model.response.common.ErrorResponse;
 import az.libraryhub.book.model.response.common.FieldError;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Slf4j
 @RestControllerAdvice
-public class GlobalExceptionHandler {
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(Exception ex, Object body, HttpHeaders headers,
+                                                             HttpStatusCode status, WebRequest request) {
+        List<FieldError> errors = List.of();
+        String message;
+        if (status.is5xxServerError()) {
+            message = unexpectedMessage(ex);
+        } else if (ex instanceof HandlerMethodValidationException invalid) {
+            message = "Validation failed.";
+            errors = invalid.getParameterValidationResults().stream()
+                    .flatMap(result -> result.getResolvableErrors().stream()
+                            .map(error -> new FieldError(result.getMethodParameter().getParameterName(),
+                                    error.getDefaultMessage())))
+                    .toList();
+        } else if (ex instanceof MethodArgumentNotValidException invalid) {
+            message = "Validation failed.";
+            errors = invalid.getBindingResult().getFieldErrors().stream()
+                    .map(error -> new FieldError(error.getField(),
+                            error.isBindingFailure() ? "Invalid value." : error.getDefaultMessage()))
+                    .toList();
+        } else {
+            HttpStatus known = HttpStatus.resolve(status.value());
+            message = known == null ? "Request failed." : known.getReasonPhrase();
+        }
+        return new ResponseEntity<>(ErrorResponse.of(status, message, errors), headers, status);
+    }
+
+    @ExceptionHandler(InvalidSortException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidSort(InvalidSortException ex) {
+        return error(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
     @ExceptionHandler(NotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleNotFoundException(NotFoundException e) {
-        log.warn("Not found exception: {}", e.getClass().getSimpleName());
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(buildError(HttpStatus.NOT_FOUND, e.getMessage(), null));
-    }
-
-    @ExceptionHandler(DuplicateException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateException(DuplicateException e) {
-        log.warn("Duplicate exception: {}", e.getClass().getSimpleName());
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildError(HttpStatus.CONFLICT, e.getMessage(), null));
-    }
-
-    @ExceptionHandler(InvalidBookInventoryException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidInventory(InvalidBookInventoryException e) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildError(HttpStatus.CONFLICT, e.getMessage(), null));
-    }
-
-    @ExceptionHandler(NoCopiesAvailableException.class)
-    public ResponseEntity<ErrorResponse> handleNoCopiesAvailableException(NoCopiesAvailableException e) {
-        log.warn("No copies available: {}", e.getClass().getSimpleName());
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildError(HttpStatus.CONFLICT, e.getMessage(), null));
-    }
-
-    @ExceptionHandler(AlreadyBorrowedException.class)
-    public ResponseEntity<ErrorResponse> handleAlreadyBorrowedException(AlreadyBorrowedException e) {
-        log.warn("Already borrowed exception: {}", e.getClass().getSimpleName());
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(buildError(HttpStatus.CONFLICT, e.getMessage(), null));
-    }
-
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleMethodArgumentNotValidException(MethodArgumentNotValidException ex) {
-        List<FieldError> fieldErrors = ex.getBindingResult().getFieldErrors().stream()
-                .map(e -> FieldError.builder()
-                        .field(e.getField())
-                        .message(e.getDefaultMessage())
-                        .build())
-                .toList();
-        log.warn("Validation failed");
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(buildError(HttpStatus.BAD_REQUEST, "Validation failed", fieldErrors));
+    public ResponseEntity<ErrorResponse> handleNotFound() {
+        return error(HttpStatus.NOT_FOUND, "Resource not found.");
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                .body(buildError(HttpStatus.FORBIDDEN, "Access denied", null));
+    public ResponseEntity<ErrorResponse> handleDenied() {
+        return error(HttpStatus.FORBIDDEN, "Access denied.");
+    }
+
+    @ExceptionHandler({DuplicateException.class, CategoryInUseException.class})
+    public ResponseEntity<ErrorResponse> handleConflict(RuntimeException ex) {
+        return error(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler({InvalidBookInventoryException.class, NoCopiesAvailableException.class,
+            AlreadyBorrowedException.class})
+    public ResponseEntity<ErrorResponse> handleInvalidInventory(RuntimeException ex) {
+        return error(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleIntegrity(DataIntegrityViolationException ex) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation) {
+                String name = violation.getConstraintName();
+                if ("uq_categories_name".equals(name)) {
+                    return error(HttpStatus.CONFLICT, "Category name already exists.");
+                }
+                if ("uq_books_isbn".equals(name)) {
+                    return error(HttpStatus.CONFLICT, "ISBN already exists.");
+                }
+            }
+        }
+        return handleUnexpected(ex);
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleException(Exception ex) {
-        log.error("Unexpected error: {}", ex.getClass().getSimpleName());
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(buildError(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", null));
+    public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex) {
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, unexpectedMessage(ex));
     }
 
-    private ErrorResponse buildError(HttpStatus status, String message, List<FieldError> errors) {
-        return ErrorResponse.builder()
-                .status(status.value())
-                .message(message)
-                .timestamp(LocalDateTime.now())
-                .errors(errors)
-                .build();
+    private String unexpectedMessage(Exception ex) {
+        Throwable cause = NestedExceptionUtils.getMostSpecificCause(ex);
+        StackTraceElement[] trace = cause.getStackTrace();
+        var event = log.atError().addKeyValue("operation", "request.failed")
+                .addKeyValue("error_type", cause.getClass().getName());
+        if (trace.length > 0) {
+            StackTraceElement origin = trace[0];
+            event.addKeyValue("error_location", origin.getClassName() + "." + origin.getMethodName()
+                    + ":" + origin.getLineNumber());
+        }
+        event.log("Unexpected request failure");
+        return "An unexpected error occurred.";
+    }
+
+    private ResponseEntity<ErrorResponse> error(HttpStatus status, String message) {
+        return ResponseEntity.status(status).body(ErrorResponse.of(status, message));
     }
 }

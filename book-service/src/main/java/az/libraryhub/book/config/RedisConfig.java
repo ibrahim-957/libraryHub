@@ -1,5 +1,6 @@
 package az.libraryhub.book.config;
 
+import az.libraryhub.book.config.properties.BookCacheProperties;
 import az.libraryhub.book.model.response.BookResponse;
 import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.annotation.EnableCaching;
@@ -16,8 +17,6 @@ import org.springframework.data.redis.serializer.JacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
-import java.time.Duration;
-
 // Wrap transactional methods so normal evictions run after commit.
 @EnableCaching(order = 0)
 @Configuration
@@ -29,13 +28,14 @@ public class RedisConfig implements CachingConfigurer {
     }
 
     @Bean
-    public RedisCacheManager cacheManager(RedisConnectionFactory connectionFactory) {
+    public RedisCacheManager cacheManager(RedisConnectionFactory connectionFactory,
+                                          BookCacheProperties cache) {
         JacksonJsonRedisSerializer<BookResponse> serializer =
                 new JacksonJsonRedisSerializer<>(BookResponse.class);
 
         RedisCacheConfiguration config = RedisCacheConfiguration
                 .defaultCacheConfig()
-                .entryTtl(Duration.ofMinutes(10))
+                .entryTtl(cache.timeToLive())
                 .serializeKeysWith(
                         RedisSerializationContext
                                 .SerializationPair

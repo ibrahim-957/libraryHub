@@ -1,15 +1,15 @@
 package az.libraryhub.book.service.impl;
 
+import az.libraryhub.book.config.properties.BorrowingProperties;
 import az.libraryhub.book.entity.Book;
 import az.libraryhub.book.entity.Borrow;
 import az.libraryhub.book.exception.AlreadyBorrowedException;
-import az.libraryhub.book.exception.NoCopiesAvailableException;
 import az.libraryhub.book.exception.NotFoundException;
 import az.libraryhub.book.mapper.BorrowMapper;
 import az.libraryhub.book.messaging.BorrowEventProducer;
-import az.libraryhub.book.messaging.dto.BorrowEvent;
+import az.libraryhub.book.messaging.BorrowEventType;
 import az.libraryhub.book.model.enums.BorrowStatus;
-import az.libraryhub.book.model.reqeust.BorrowRequest;
+import az.libraryhub.book.model.request.BorrowRequest;
 import az.libraryhub.book.model.response.BorrowResponse;
 import az.libraryhub.book.model.response.common.PageResponse;
 import az.libraryhub.book.repository.BookRepository;
@@ -29,15 +29,15 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 @Service
+@Transactional(readOnly = true)
 @Slf4j
 @RequiredArgsConstructor
 public class BorrowServiceImpl implements BorrowService {
-    private static final int DEFAULT_BORROW_DAYS = 14;
-
     private final BorrowRepository borrowRepository;
     private final BookRepository bookRepository;
     private final BorrowMapper borrowMapper;
     private final BorrowEventProducer eventProducer;
+    private final BorrowingProperties borrowing;
 
     @Override
     @Transactional
@@ -49,10 +49,7 @@ public class BorrowServiceImpl implements BorrowService {
         Book book = bookRepository.findByIdForUpdate(bookId)
                 .orElseThrow(() -> new NotFoundException("Book not found with id: " + bookId));
 
-        if (book.getAvailableCopies() <= 0) {
-            throw new NoCopiesAvailableException("Dont have copies available for: " + book.getTitle());
-        }
-
+        book.requireAvailableCopy();
         boolean alreadyBorrowed = borrowRepository.existsByBookIdAndUserIdAndStatusIn(
                 bookId, userId, List.of(BorrowStatus.BORROWED, BorrowStatus.OVERDUE));
 
@@ -60,18 +57,17 @@ public class BorrowServiceImpl implements BorrowService {
             throw new AlreadyBorrowedException("Book already borrowed: " + book.getTitle());
         }
 
-        book.setAvailableCopies(book.getAvailableCopies() - 1);
-        bookRepository.save(book);
+        book.borrowCopy();
 
         Borrow borrow = Borrow.builder()
                 .book(book)
                 .userId(userId)
-                .dueDate(LocalDate.now().plusDays(DEFAULT_BORROW_DAYS))
+                .dueDate(LocalDate.now().plusDays(borrowing.durationDays()))
                 .status(BorrowStatus.BORROWED)
                 .build();
         Borrow saved = borrowRepository.save(borrow);
 
-        eventProducer.enqueue(toBorrowEvent(saved, book, "BORROWED"));
+        eventProducer.enqueue(borrowMapper.toEvent(saved, BorrowEventType.BORROWED));
         return borrowMapper.toResponse(saved);
     }
 
@@ -95,13 +91,11 @@ public class BorrowServiceImpl implements BorrowService {
         borrow.setStatus(BorrowStatus.RETURNED);
         borrow.setReturnedBy(actorId);
         borrow.setReturnedAt(LocalDateTime.now().truncatedTo(ChronoUnit.MICROS));
-        Borrow saved = borrowRepository.save(borrow);
 
-        book.setAvailableCopies(book.getAvailableCopies() + 1);
-        bookRepository.save(book);
+        book.returnCopy();
 
-        eventProducer.enqueue(toBorrowEvent(saved, book, "RETURNED"));
-        return borrowMapper.toResponse(saved);
+        eventProducer.enqueue(borrowMapper.toEvent(borrow, BorrowEventType.RETURNED));
+        return borrowMapper.toResponse(borrow);
     }
 
     @Override
@@ -122,23 +116,10 @@ public class BorrowServiceImpl implements BorrowService {
     }
 
     @Override
-    @Transactional(readOnly = true)
     public BorrowResponse getById(Long id) {
         return borrowMapper.toResponse(
-                borrowRepository.findById(id)
+                borrowRepository.findWithBookById(id)
                         .orElseThrow(() -> new NotFoundException("Borrow not found with id: " + id))
         );
-    }
-
-    private BorrowEvent toBorrowEvent(Borrow borrow, Book book, String eventType) {
-        return BorrowEvent.builder()
-                .borrowId(borrow.getId())
-                .bookId(book.getId())
-                .bookTitle(book.getTitle())
-                .userId(borrow.getUserId())
-                .eventType(eventType)
-                .borrowedAt(borrow.getBorrowedAt())
-                .timestamp(borrow.getReturnedAt() == null ? borrow.getBorrowedAt() : borrow.getReturnedAt())
-                .build();
     }
 }

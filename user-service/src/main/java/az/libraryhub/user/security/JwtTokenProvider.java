@@ -1,5 +1,6 @@
 package az.libraryhub.user.security;
 
+import az.libraryhub.user.config.properties.JwtProperties;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -24,7 +25,7 @@ public class JwtTokenProvider {
 
     public String generateToken(CustomUserDetails userDetails) {
         Date now = new Date();
-        Date expiry = new Date(now.getTime() + jwtProperties.getExpiration());
+        Date expiry = new Date(now.getTime() + jwtProperties.expiration().toMillis());
 
         return Jwts.builder()
                 .id(UUID.randomUUID().toString())
@@ -37,8 +38,8 @@ public class JwtTokenProvider {
                 .compact();
     }
 
-    public long getExpirationMillis() {
-        return jwtProperties.getExpiration();
+    public long getExpirationSeconds() {
+        return jwtProperties.expiration().toSeconds();
     }
 
     public Claims verify(String token) {
@@ -61,6 +62,6 @@ public class JwtTokenProvider {
     }
 
     private SecretKey signingKey() {
-        return Keys.hmacShaKeyFor(jwtProperties.getSecret().getBytes(StandardCharsets.UTF_8));
+        return Keys.hmacShaKeyFor(jwtProperties.secret().getBytes(StandardCharsets.UTF_8));
     }
 }

@@ -4,8 +4,8 @@ include:
 services:
   vault:
     image: hashicorp/vault:2.2.2
-    profiles: ["vault", "apps"]
-    command: ["server"]
+    profiles: [ "vault", "apps" ]
+    command: [ "server" ]
     restart: unless-stopped
     environment:
       VAULT_ADDR: http://127.0.0.1:8200
@@ -16,7 +16,7 @@ services:
       - vault-raft:/vault/file
     healthcheck:
       # Readiness requires initialization and unsealing.
-      test: ["CMD", "vault", "status"]
+      test: [ "CMD", "vault", "status" ]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -32,7 +32,7 @@ services:
     volumes:
       - postgres-users-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d users_db"]
+      test: [ "CMD-SHELL", "pg_isready -U postgres -d users_db" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -48,7 +48,7 @@ services:
     volumes:
       - postgres-books-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d books_db"]
+      test: [ "CMD-SHELL", "pg_isready -U postgres -d books_db" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -62,7 +62,7 @@ services:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -72,7 +72,7 @@ services:
     ports:
       - "127.0.0.1:6379:6379"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: [ "CMD", "redis-cli", "ping" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -85,7 +85,7 @@ services:
       dockerfile: Dockerfile
     ports:
       - "8081:8081"
-    profiles: ["apps"]
+    profiles: [ "apps" ]
     environment:
       SPRING_PROFILES_ACTIVE: docker
       VAULT_ADDR: http://vault:8200
@@ -107,7 +107,7 @@ services:
       dockerfile: Dockerfile
     ports:
       - "8082:8082"
-    profiles: ["apps"]
+    profiles: [ "apps" ]
     environment:
       SPRING_PROFILES_ACTIVE: docker
       VAULT_ADDR: http://vault:8200

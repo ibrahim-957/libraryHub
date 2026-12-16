@@ -1,20 +1,21 @@
 package az.libraryhub.book.model.response.common;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import az.libraryhub.book.logging.Correlation;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import org.springframework.http.HttpStatusCode;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
-@Data
-@AllArgsConstructor
-@NoArgsConstructor
-@Builder
-public class ErrorResponse {
-    private int status;
-    private String message;
-    private LocalDateTime timestamp;
-    private List<FieldError> errors;
+@JsonInclude(JsonInclude.Include.NON_EMPTY)
+public record ErrorResponse(int status, String message, Instant timestamp,
+                            String correlationId, List<FieldError> errors) {
+
+    public static ErrorResponse of(HttpStatusCode status, String message) {
+        return of(status, message, List.of());
+    }
+
+    public static ErrorResponse of(HttpStatusCode status, String message, List<FieldError> errors) {
+        return new ErrorResponse(status.value(), message, Instant.now(), Correlation.current(), errors);
+    }
 }

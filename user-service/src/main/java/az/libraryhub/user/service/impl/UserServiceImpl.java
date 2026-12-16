@@ -18,8 +18,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 
 @Service
+@Transactional(readOnly = true)
 @RequiredArgsConstructor
 @Slf4j
 public class UserServiceImpl implements UserService {
@@ -45,33 +47,31 @@ public class UserServiceImpl implements UserService {
         }
 
         userMapper.updateUserFromRequest(request, user);
-        return userMapper.toResponse(userRepository.save(user));
+        return userMapper.toResponse(user);
     }
 
     @Override
-    public Page<BorrowHistoryResponse> getMyBorrows(String username, Pageable pageable) {
-        User user = findByUsernameOrThrow(username);
-        return borrowHistoryRepository.findByUserId(user.getId(), pageable)
+    public Page<BorrowHistoryResponse> getMyBorrows(Long userId, Pageable pageable) {
+        return borrowHistoryRepository.findByUserId(userId, LocalDate.now(), pageable)
                 .map(userMapper::toBorrowHistoryResponse);
     }
 
     @Override
-    public UserResponse getUserById(Long id) {
+    public UserResponse getById(Long id) {
         return userMapper.toResponse(findByIdOrThrow(id));
     }
 
     @Override
-    public Page<UserResponse> getAllUsers(Pageable pageable) {
+    public Page<UserResponse> getAll(Pageable pageable) {
         return userRepository.findAllByActive(true, pageable)
                 .map(userMapper::toResponse);
     }
 
     @Override
     @Transactional
-    public void deactivateUser(Long id) {
+    public void deactivate(Long id) {
         User user = findByIdOrThrow(id);
         user.setActive(false);
-        userRepository.save(user);
 
         revocations.deactivate(id);
     }

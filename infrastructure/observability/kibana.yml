@@ -2,8 +2,8 @@ server.host: 0.0.0.0
 server.ssl.enabled: true
 server.ssl.certificate: /run/kibana.crt
 server.ssl.key: /run/kibana.key
-elasticsearch.hosts: ["https://elasticsearch:9200"]
-elasticsearch.ssl.certificateAuthorities: ["/run/ca.crt"]
+elasticsearch.hosts: [ "https://elasticsearch:9200" ]
+elasticsearch.ssl.certificateAuthorities: [ "/run/ca.crt" ]
 elasticsearch.username: kibana_system
 elasticsearch.password: "${KIBANA_PASSWORD}"
 xpack.security.encryptionKey: "${SESSION_KEY}"

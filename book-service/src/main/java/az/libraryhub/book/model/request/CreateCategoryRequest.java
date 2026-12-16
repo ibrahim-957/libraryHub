@@ -1,4 +1,4 @@
-package az.libraryhub.book.model.reqeust;
+package az.libraryhub.book.model.request;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -10,8 +10,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class CreateCategoryRequest {
-    @NotBlank
-    @Size(max = 100)
+    @NotBlank(message = "Name is required.")
+    @Size(max = 100, message = "Name must not exceed 100 characters.")
     private String name;
 
     private String description;

@@ -1,5 +1,6 @@
 package az.libraryhub.user.security
 
+import az.libraryhub.user.config.properties.JwtProperties
 import az.libraryhub.user.entity.User
 import org.springframework.data.redis.RedisConnectionFailureException
 import org.springframework.data.redis.core.StringRedisTemplate
@@ -9,7 +10,7 @@ import spock.lang.Specification
 import java.time.Duration
 
 class RevocationsSpec extends Specification {
-    def jwt = new JwtProperties(secret: 'test-only-' * 8, expiration: 3600000L)
+    def jwt = new JwtProperties('test-only-' * 8, Duration.ofHours(1))
     def provider = new JwtTokenProvider(jwt)
     def user = new CustomUserDetails(User.builder().id(42L).username('reader').build())
     def redis = Mock(StringRedisTemplate)

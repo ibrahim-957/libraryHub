@@ -1,6 +1,10 @@
 package az.libraryhub.book
 
 import az.libraryhub.book.config.RedisConfig
+import az.libraryhub.book.config.properties.BookCacheProperties
+import az.libraryhub.book.config.properties.BorrowingProperties
+import az.libraryhub.book.config.properties.MessagingProperties
+import az.libraryhub.book.config.properties.OutboxProperties
 import az.libraryhub.book.entity.Book
 import az.libraryhub.book.exception.InvalidBookInventoryException
 import az.libraryhub.book.exception.NotFoundException
@@ -10,9 +14,9 @@ import az.libraryhub.book.mapper.CategoryMapper
 import az.libraryhub.book.messaging.BorrowEventProducer
 import az.libraryhub.book.messaging.OutboxPublisher
 import az.libraryhub.book.model.enums.BorrowStatus
-import az.libraryhub.book.model.reqeust.BorrowRequest
-import az.libraryhub.book.model.reqeust.UpdateBookRequest
-import az.libraryhub.book.model.reqeust.UpdateCategoryRequest
+import az.libraryhub.book.model.request.BorrowRequest
+import az.libraryhub.book.model.request.UpdateBookRequest
+import az.libraryhub.book.model.request.UpdateCategoryRequest
 import az.libraryhub.book.repository.BookRepository
 import az.libraryhub.book.service.BookService
 import az.libraryhub.book.service.BorrowService
@@ -21,11 +25,12 @@ import az.libraryhub.book.service.impl.BookServiceImpl
 import az.libraryhub.book.service.impl.BorrowServiceImpl
 import az.libraryhub.book.service.impl.CategoryServiceImpl
 import org.mapstruct.factory.Mappers
-import org.springframework.amqp.rabbit.core.RabbitTemplate
 import org.springframework.amqp.rabbit.connection.CorrelationData
+import org.springframework.amqp.rabbit.core.RabbitTemplate
 import org.springframework.boot.WebApplicationType
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration
 import org.springframework.boot.builder.SpringApplicationBuilder
+import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.persistence.autoconfigure.EntityScan
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -43,25 +48,29 @@ import spock.lang.Requires
 import spock.lang.Shared
 import spock.lang.Specification
 import spock.util.concurrent.PollingConditions
-
 import tools.jackson.databind.ObjectMapper
 
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 
-
 @Requires({ System.getenv('RETURN_TEST_PORT') && System.getenv('CACHE_TEST_PORT') })
 class ConcurrentReturnSpec extends Specification {
     @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration
+    @EnableConfigurationProperties([BookCacheProperties, BorrowingProperties, MessagingProperties, OutboxProperties])
     @EntityScan(basePackageClasses = Book)
     @EnableJpaRepositories(basePackageClasses = BookRepository)
     @Import([BorrowServiceImpl, BookServiceImpl, CategoryServiceImpl, RedisConfig, BorrowEventProducer])
     static class DatabaseConfig {
-        @Bean BookMapper bookMapper() { Mappers.getMapper(BookMapper) }
-        @Bean BorrowMapper borrowMapper() { Mappers.getMapper(BorrowMapper) }
-        @Bean CategoryMapper categoryMapper() { Mappers.getMapper(CategoryMapper) }
+        @Bean
+        BookMapper bookMapper() { Mappers.getMapper(BookMapper) }
+
+        @Bean
+        BorrowMapper borrowMapper() { Mappers.getMapper(BorrowMapper) }
+
+        @Bean
+        CategoryMapper categoryMapper() { Mappers.getMapper(CategoryMapper) }
     }
 
     private static def returnAs(BorrowService service, Long userId, boolean admin = false) {
@@ -74,7 +83,8 @@ class ConcurrentReturnSpec extends Specification {
         }
     }
 
-    @Shared def context
+    @Shared
+    def context
 
     def setupSpec() {
         context = startContext(System.getenv('CACHE_TEST_PORT'))
@@ -89,8 +99,12 @@ class ConcurrentReturnSpec extends Specification {
                         '--spring.data.redis.host=127.0.0.1', '--spring.data.redis.port=' + redisPort,
                         '--spring.data.redis.timeout=1s', '--spring.data.redis.connect-timeout=1s',
                         '--spring.datasource.username=postgres',
-                        '--rabbitmq.exchange=test', '--rabbitmq.routing-key.borrow-created=created',
-                        '--rabbitmq.routing-key.borrow-returned=returned',
+                        '--app.messaging.exchange=test', '--app.messaging.routing-keys.borrowed=created',
+                        '--app.messaging.routing-keys.returned=returned', '--app.borrowing.duration-days=14',
+                        '--spring.cache.redis.time-to-live=10m', '--app.outbox.max-attempts=5',
+                        '--app.outbox.batch-size=20', '--app.outbox.confirmation-timeout=5s',
+                        '--app.outbox.initial-retry-delay=5s', '--app.outbox.retention-days=7',
+                        '--app.outbox.poll-delay=1s',
                         '--spring.liquibase.change-log=classpath:/db/changelog/db.changelog-master.yaml',
                         '--spring.jpa.hibernate.ddl-auto=validate')
     }
@@ -388,9 +402,8 @@ class ConcurrentReturnSpec extends Specification {
         def jdbc = context.getBean(JdbcTemplate)
         def tx = new TransactionTemplate(context.getBean(PlatformTransactionManager))
         def rabbit = Mock(RabbitTemplate)
-        def publisher = new OutboxPublisher(jdbc, tx, rabbit, context.getBean(ObjectMapper))
-        publisher.exchange = 'test'
-        publisher.createdKey = 'created'
+        def publisher = new OutboxPublisher(jdbc, tx, rabbit, context.getBean(ObjectMapper),
+                context.getBean(MessagingProperties), context.getBean(OutboxProperties))
         def id = UUID.randomUUID()
         jdbc.execute("INSERT INTO categories(id,name) VALUES (701,'Delivery')")
         jdbc.execute("""INSERT INTO books(id,title,author,isbn,category_id,total_copies,available_copies)
@@ -434,5 +447,31 @@ class ConcurrentReturnSpec extends Specification {
 
         then:
         jdbc.queryForObject("SELECT count(*) FROM borrow_outbox WHERE id=?", Integer, id) == 0
+    }
+
+    def "full pages count matching records and loan details include the book"() {
+        given:
+        def jdbc = context.getBean(JdbcTemplate)
+        def books = context.getBean(BookService)
+        def loans = context.getBean(BorrowService)
+        def page = PageRequest.of(0, 1)
+        jdbc.execute("INSERT INTO categories(id,name) VALUES (801,'Pagination')")
+        jdbc.execute("""INSERT INTO books(id,title,author,isbn,category_id,total_copies,available_copies)
+                        VALUES (801,'PageTest One','Writer','801',801,1,0),
+                               (802,'PageTest Two','Writer','802',801,1,0)""")
+        jdbc.execute("""INSERT INTO borrows(id,book_id,user_id,due_date,status)
+                        VALUES (801,801,81,current_date-1,'OVERDUE'),(802,802,81,current_date-1,'OVERDUE')""")
+        SecurityContextHolder.context.authentication = new UsernamePasswordAuthenticationToken(81L, null, [])
+
+        expect:
+        books.getAll(page).totalElements == jdbc.queryForObject('select count(*) from books where is_active', Long)
+        books.search('PageTest', page).totalElements == 2
+        books.getByCategory(801L, page).totalElements == 2
+        loans.getMyBorrows(page).totalElements == 2
+        loans.getAllOverdue(page).totalElements == jdbc.queryForObject("select count(*) from borrows where status='OVERDUE'", Long)
+        loans.getById(801L).bookTitle == 'PageTest One'
+
+        cleanup:
+        SecurityContextHolder.clearContext()
     }
 }

@@ -2,32 +2,26 @@ package az.libraryhub.user.controller;
 
 import az.libraryhub.user.model.request.LoginRequest;
 import az.libraryhub.user.model.request.RegisterRequest;
-import az.libraryhub.user.model.response.ApiResponse;
 import az.libraryhub.user.model.response.AuthResponse;
 import az.libraryhub.user.model.response.UserResponse;
+import az.libraryhub.user.model.response.common.ApiResponse;
 import az.libraryhub.user.service.AuthService;
-import az.libraryhub.user.security.Revocations;
 import io.jsonwebtoken.Claims;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestAttribute;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/auth")
 @RequiredArgsConstructor
 public class AuthController {
     private final AuthService authService;
-    private final Revocations revocations;
 
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(@RequestAttribute("verifiedJwt") Claims claims) {
-        revocations.logout(claims);
+        authService.logout(claims);
         return ResponseEntity.noContent().build();
     }
 

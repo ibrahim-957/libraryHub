@@ -1,20 +1,9 @@
 package az.libraryhub.book.entity;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.Table;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import az.libraryhub.book.exception.InvalidBookInventoryException;
+import az.libraryhub.book.exception.NoCopiesAvailableException;
+import jakarta.persistence.*;
+import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -51,9 +40,11 @@ public class Book {
     private Category category;
 
     @Column(name = "total_copies", nullable = false)
+    @Setter(AccessLevel.NONE)
     private Integer totalCopies;
 
     @Column(name = "available_copies", nullable = false)
+    @Setter(AccessLevel.NONE)
     private Integer availableCopies;
 
     @Column(name = "published_year")
@@ -74,4 +65,33 @@ public class Book {
     @OneToMany(mappedBy = "book", fetch = FetchType.LAZY)
     @Builder.Default
     private List<Borrow> borrows = new ArrayList<>();
+
+    public void requireAvailableCopy() {
+        if (availableCopies <= 0) {
+            throw new NoCopiesAvailableException("No copies available for: " + title);
+        }
+    }
+
+    public void borrowCopy() {
+        requireAvailableCopy();
+        availableCopies--;
+    }
+
+    public void returnCopy() {
+        if (availableCopies >= totalCopies) {
+            throw new IllegalStateException("All copies are already available.");
+        }
+        availableCopies++;
+    }
+
+    public void changeTotalCopies(int requested, long outstanding) {
+        if (requested < 1 || outstanding < 0) {
+            throw new IllegalArgumentException("Invalid inventory counts.");
+        }
+        if (requested < outstanding) {
+            throw new InvalidBookInventoryException(requested, outstanding);
+        }
+        totalCopies = requested;
+        availableCopies = Math.toIntExact(requested - outstanding);
+    }
 }

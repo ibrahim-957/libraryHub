@@ -1,5 +1,5 @@
 # Local development only. Docker publishes the API on host loopback.
-ui = true
+ui            = true
 disable_mlock = true
 
 storage "raft" {

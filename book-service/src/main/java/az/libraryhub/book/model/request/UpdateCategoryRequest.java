@@ -1,5 +1,6 @@
-package az.libraryhub.book.model.reqeust;
+package az.libraryhub.book.model.request;
 
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -9,7 +10,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class UpdateCategoryRequest {
-    @Size(max = 100)
+    @Pattern(regexp = "(?Us).*\\S.*", message = "Name must not be blank.")
+    @Size(max = 100, message = "Name must not exceed 100 characters.")
     private String name;
 
     private String description;

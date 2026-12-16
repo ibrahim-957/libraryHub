@@ -1,28 +1,24 @@
 package az.libraryhub.book.controller;
 
-import az.libraryhub.book.model.reqeust.CreateBookRequest;
-import az.libraryhub.book.model.reqeust.UpdateBookRequest;
+import az.libraryhub.book.model.request.CreateBookRequest;
+import az.libraryhub.book.model.request.UpdateBookRequest;
 import az.libraryhub.book.model.response.BookResponse;
 import az.libraryhub.book.model.response.common.ApiResponse;
 import az.libraryhub.book.model.response.common.PageResponse;
 import az.libraryhub.book.service.BookService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/books")
@@ -40,58 +36,46 @@ public class BookController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<BookResponse>> getById(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<BookResponse>> getById(@PathVariable @Positive(message = "ID must be positive.") Long id) {
         return ResponseEntity.ok(ApiResponse.success(bookService.getById(id)));
     }
 
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<BookResponse>>> getAll(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size,
-            @RequestParam(defaultValue = "createdAt") String sortBy,
-            @RequestParam(defaultValue = "desc") String direction) {
-        Pageable pageable = buildPageable(page, size, sortBy, direction);
-
+            @ParameterObject @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable page) {
+        Pageable pageable = PageSort.BOOKS.apply(page);
         return ResponseEntity.ok(ApiResponse.success(bookService.getAll(pageable)));
     }
 
     @GetMapping("/search")
     public ResponseEntity<ApiResponse<PageResponse<BookResponse>>> search(
-            @RequestParam String keyword,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        Pageable pageable = PageRequest.of(page, size);
+            @RequestParam @NotBlank(message = "Keyword is required.")
+            @Size(max = 100, message = "Keyword must not exceed 100 characters.") String keyword,
+            @ParameterObject @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable page) {
+        Pageable pageable = PageSort.BOOKS.apply(page);
         return ResponseEntity.ok(ApiResponse.success(bookService.search(keyword, pageable)));
     }
 
     @GetMapping("/category/{categoryId}")
     public ResponseEntity<ApiResponse<PageResponse<BookResponse>>> getAllByCategory(
-            @PathVariable Long categoryId,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        Pageable pageable = PageRequest.of(page, size);
+            @PathVariable @Positive(message = "ID must be positive.") Long categoryId,
+            @ParameterObject @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable page) {
+        Pageable pageable = PageSort.BOOKS.apply(page);
         return ResponseEntity.ok(ApiResponse.success(bookService.getByCategory(categoryId, pageable)));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<BookResponse>> update(
-            @PathVariable Long id,
+            @PathVariable @Positive(message = "ID must be positive.") Long id,
             @Valid @RequestBody UpdateBookRequest request) {
         return ResponseEntity.ok(ApiResponse.success(bookService.update(id, request)));
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<BookResponse>> delete(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<BookResponse>> delete(@PathVariable @Positive(message = "ID must be positive.") Long id) {
         bookService.delete(id);
         return ResponseEntity.ok(ApiResponse.success(null));
-    }
-
-    private Pageable buildPageable(int page, int size, String sortBy, String direction) {
-        Sort sort = direction.equalsIgnoreCase("asc")
-                ? Sort.by(sortBy).ascending()
-                : Sort.by(sortBy).descending();
-        return PageRequest.of(page, size, sort);
     }
 }

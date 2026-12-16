@@ -1,7 +1,7 @@
 package az.libraryhub.book.service;
 
-import az.libraryhub.book.model.reqeust.CreateCategoryRequest;
-import az.libraryhub.book.model.reqeust.UpdateCategoryRequest;
+import az.libraryhub.book.model.request.CreateCategoryRequest;
+import az.libraryhub.book.model.request.UpdateCategoryRequest;
 import az.libraryhub.book.model.response.CategoryResponse;
 
 import java.util.List;
